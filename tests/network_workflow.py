@@ -1,7 +1,7 @@
 """End-to-end distribution, mode, provenance and print checks in a clean profile."""
 import json
 import os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 import pymupdf
 
 
@@ -17,6 +17,12 @@ def check(page):
 
     def view(target):
         page.locator(f'[data-view="{target}"]').first.click()
+
+    def save_and_reload():
+        # A click can return while the browser is still waiting for the storage lock.
+        click('save')
+        expect(page.locator('#toast')).to_have_text('项目已保存到此浏览器。')
+        page.reload()
 
     def submit():
         page.locator('#modal button[type=submit]').click()
@@ -127,8 +133,7 @@ def check(page):
     click('confirm')
     assert '82.88' in page.locator('.net-bar').inner_text()
     page.select_option('#f-activeCase', 'c4')
-    click('save')
-    page.reload()
+    save_and_reload()
     assert '123.1' in page.locator('.net-bar').inner_text()
     view('report')
     assert 'Kmax 查表明细' not in page.inner_text('.report')
@@ -211,8 +216,7 @@ def check(page):
     assert export()['project'] == moved
 
     # SEQ-04. Reopen the saved project and verify a copied mode has independent groups.
-    click('save')
-    page.reload()
+    save_and_reload()
     view('sequence')
     assert '走廊照明' in lane.inner_text()
     assert export()['version'] == moved['version'] == 6

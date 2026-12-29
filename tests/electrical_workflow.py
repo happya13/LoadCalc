@@ -1,5 +1,5 @@
 """Precision features, invalid inputs and printable evidence in a fresh Chromium profile."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 import json
 import os
 import pymupdf
@@ -49,6 +49,7 @@ def check(page):
     page.fill('#f-secondSeconds', '3')
     submit()
     click('save')
+    expect(page.locator('#toast')).to_have_text('项目已保存到此浏览器。')
     page.reload()
     page.select_option('#f-phases', '1')
     assert page.input_value('#f-phases') == '3'
