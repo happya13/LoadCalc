@@ -1,0 +1,14 @@
+{
+  "name": "loadcalc",
+  "version": "0.7.0-dev.1",
+  "description": "Local, bilingual electrical load analysis with operating modes, motor starting sequences and printable reports",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.cjs",
+    "check:ranges": "node scripts/check-project-ranges.cjs",
+    "check:motor": "node scripts/check-motor.cjs && node scripts/check-motor-estimates.cjs && node scripts/check-motor-shaft.cjs && node scripts/check-motor-evidence.cjs && node scripts/check-motor-ranges.cjs && node scripts/check-representative-duty.cjs && node scripts/check-pump-head.cjs && node scripts/check-pump-flow.cjs",
+    "test": "node --test tests/engine.test.cjs tests/network.test.cjs tests/electrical.test.cjs tests/browser.test.cjs tests/project-files.test.cjs tests/modules.test.cjs tests/time-series.test.cjs tests/time-project.test.cjs tests/measurements.test.cjs tests/time-example.test.cjs tests/license.test.cjs"
+  }
+}

@@ -1,0 +1,653 @@
+#method-preview {
+  white-space: pre-line;
+}
+.net-bar,
+.net-line,
+.net-branch,
+.net-leaf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #355269;
+  overflow-wrap: anywhere;
+}
+.net-bar {
+  margin: 0 0 18px;
+  padding: 10px 16px;
+  background: #e6f2f7;
+  border-radius: 7px;
+  justify-content: flex-start;
+}
+.net-bar .actions {
+  margin-left: auto;
+}
+.net-bar .field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.net-bar .field label {
+  white-space: nowrap;
+  margin: 0;
+  color: #235271;
+}
+.net-bar select {
+  width: auto;
+  max-width: 245px;
+  padding: 7px 10px;
+}
+.net-config .card-head,
+.net-config .actions {
+  flex-wrap: wrap;
+}
+.net-config h3 {
+  margin: 24px 0 10px;
+}
+.net-config .card-body {
+  color: #385874;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.net-tree,
+.net-tree ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.net-tree ul:not(:empty) {
+  margin-left: 16px;
+  border-left: 2px solid #cfdee7;
+  padding-left: 18px;
+}
+.net-branch {
+  background: #eff5fa;
+  border-radius: 6px;
+  margin: 10px 0 0;
+  padding: 14px 18px;
+}
+.net-tree > li > .net-branch {
+  background: #153b59;
+  color: #fff;
+}
+.net-branch strong,
+.net-branch small,
+.net-line small {
+  display: block;
+}
+.net-branch strong {
+  font-size: 16px;
+}
+.net-branch small,
+.net-line small,
+.net-leaf small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.net-leaf,
+.net-line {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e2edf4;
+}
+.net-leaf button:first-child {
+  text-align: left;
+  color: #076d99;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.net-leaf small {
+  margin-left: 10px;
+  color: #445e71;
+}
+.net-note {
+  color: #4a6379;
+  line-height: 1.7;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.net-alert {
+  color: #a03d07;
+  background: #fff2d9;
+  border-radius: 4px;
+  display: inline-block;
+  padding: 3px 6px;
+  overflow-wrap: anywhere;
+}
+.net-checks {
+  display: grid;
+  gap: 6px;
+}
+.net-checks label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  background: #f0f6fa;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.net-checks input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: #0877a5;
+}
+#net-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #bed2e0;
+  border-radius: 5px;
+  resize: vertical;
+}
+#net-form [hidden] {
+  display: none;
+}
+.net-results h3,
+.net-results .net-note {
+  margin: 16px 20px;
+}
+.net-results .analysis-table {
+  min-width: 710px;
+}
+.net-results .net-best {
+  font-weight: 700;
+  color: #006963;
+  background: #e5f6ef;
+  padding: 2px 4px;
+}
+.net-results .analysis-table :is(td, th) {
+  white-space: normal;
+}
+.net-results .net-left td {
+  text-align: left;
+}
+.net-results h3 {
+  color: #143854;
+  font-size: 16px;
+}
+.net-results p,
+.net-results td {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .net-tree ul:not(:empty) {
+    padding-left: 7px;
+    margin-left: 3px;
+  }
+  .net-branch,
+  .net-leaf,
+  .net-line {
+    padding: 10px;
+    gap: 6px;
+  }
+  .net-config .actions {
+    gap: 6px;
+  }
+  .net-bar {
+    gap: 6px;
+  }
+  .net-bar select {
+    max-width: 195px;
+  }
+  .net-leaf small {
+    display: block;
+    margin: 0;
+  }
+}
+.eng-box {
+  border: 1px solid #dae7ee;
+  border-radius: 8px;
+  background: #f6fafc;
+  padding: 14px;
+  min-width: 0;
+  font-size: 14px;
+  color: #234661;
+}
+.eng-box .form-grid {
+  margin-top: 12px;
+  gap: 12px;
+}
+.eng-box .net-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.eng-checks {
+  border-bottom: 1px solid #dbe7ef;
+}
+.eng-checks summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  background: #edf6fa;
+  padding-right: 16px;
+}
+.eng-checks summary::after {
+  content: '＋';
+  color: #1a597b;
+}
+.eng-checks[open] summary::after {
+  content: '−';
+}
+.eng-checks .net-note {
+  margin: 10px 20px;
+}
+.eng-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #154461;
+  font-size: 14px;
+  padding: 14px 20px;
+  flex: 1;
+  background: #edf6fa;
+}
+.eng-status strong {
+  font-size: 16px;
+}
+.eng-analysis .eng-issues :is(th, td):nth-child(2) {
+  text-align: left;
+  width: 54%;
+}
+.eng-analysis b {
+  color: #07635f;
+}
+/* Branch scope is local to the schedule. Keep the project-wide charts below it. */
+.linked-schedule {
+  display: grid;
+  grid-template-columns: clamp(216px, 21%, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.scope-panel,
+.schedule-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scope-title,
+.scope-actions,
+.scope-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scope-title,
+.scope-actions {
+  padding: 14px 16px;
+  flex-wrap: wrap;
+}
+.scope-title {
+  font-size: 15px;
+  color: var(--deep);
+  border-bottom: 1px solid var(--line);
+}
+.scope-actions {
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+}
+.scope-list {
+  padding: 8px;
+  max-height: 65vh;
+  overflow: auto;
+}
+.scope-list button {
+  width: 100%;
+  border-radius: 5px;
+  padding: 10px 9px 10px calc(10px + var(--depth) * 11px);
+  text-align: left;
+  font-size: 14px;
+  color: #35536b;
+  line-height: 1.5;
+}
+.scope-list button b {
+  font-size: 12px;
+  color: #516f84;
+  background: #eff4f7;
+  border-radius: 6px;
+  min-width: 23px;
+  padding: 2px 5px;
+  text-align: center;
+}
+.scope-list button:hover {
+  background: #f3f8fb;
+}
+.scope-list button[aria-pressed='true'] {
+  background: #e4f3fb;
+  color: #086d9f;
+  font-weight: 700;
+  box-shadow: inset 3px 0 #168bc4;
+}
+.scope-list button[aria-pressed='true'] b {
+  background: white;
+  color: #086d9f;
+}
+.scope-actions .btn {
+  flex: 1 0 auto;
+}
+.scope-actions .btn[data-action='net-attach'] {
+  flex-basis: 100%;
+}
+.scope-mobile {
+  display: none;
+}
+.attach-list .net-checks {
+  max-height: 36vh;
+  overflow: auto;
+  margin: 12px 0;
+}
+.attach-list small {
+  display: block;
+  color: #47667b;
+}
+.attach-list input[type='search'] {
+  width: 100%;
+}
+.attach-list label:has(:checked) {
+  background: #e1f5f0;
+}
+.schedule-card .card-sub,
+.schedule-card .table-footer {
+  color: #4a667e;
+}
+
+.schedule-card {
+  container-type: inline-size;
+}
+.schedule-card .card-head {
+  padding: 16px 18px;
+  gap: 8px;
+}
+.schedule-card .card-head > div {
+  flex: 1;
+  min-width: 140px;
+}
+.schedule-card .card-sub span {
+  display: inline-block;
+}
+.schedule-card h2 span {
+  color: #406681;
+  font-weight: 500;
+}
+.schedule-card .toolbar {
+  padding: 14px 16px;
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.schedule-card .toolbar > input {
+  max-width: none;
+  flex: 1 1 150px;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.schedule-table {
+  table-layout: fixed;
+  white-space: normal;
+  width: 100%;
+  color: #24425a;
+}
+.schedule-table :is(th, td) {
+  padding: 13px 7px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.schedule-table th {
+  color: #506c83;
+  font-weight: 600;
+  font-size: 13px;
+}
+.schedule-table :is(th, td):first-child {
+  padding-left: 16px;
+}
+.schedule-table :is(th, td):last-child {
+  padding-right: 14px;
+}
+.schedule-table th:nth-child(2) {
+  width: 17%;
+}
+.schedule-table th:nth-child(3) {
+  width: 19%;
+}
+.schedule-table th:nth-child(4) {
+  width: 15%;
+}
+.schedule-table th:last-child {
+  width: 162px;
+  text-align: right;
+}
+.schedule-table tr:hover td {
+  background: #f7fbfe;
+}
+.schedule-table small {
+  display: block;
+  color: #587287;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.schedule-name button {
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.schedule-name strong {
+  color: #183f5b;
+  font-size: 14px;
+}
+.schedule-path {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #0671a3;
+  margin-top: 4px;
+}
+.schedule-name button:hover {
+  text-decoration: underline;
+}
+.schedule-actions .row-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.schedule-actions .icon-btn {
+  color: #4d7087;
+  min-height: 34px;
+  min-width: 27px;
+  justify-content: center;
+}
+.schedule-actions .btn.small {
+  padding: 5px 7px;
+}
+.schedule-card .table-footer {
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  gap: 8px;
+}
+.linked-power {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #0a625f;
+}
+.linked-power small {
+  font-size: 12px;
+  color: #577084;
+}
+.load-off {
+  font-size: 13px;
+  color: #61798a;
+  background: #eff3f6;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.net-leaf :is(.linked-power, .load-off) {
+  margin-left: auto;
+  text-align: right;
+}
+.net-leaf .linked-power small {
+  margin: 0;
+}
+.net-branch[aria-current='true']:not(.net-tree > li > .net-branch),
+.net-branch:focus {
+  box-shadow:
+    inset 4px 0 #148bc3,
+    0 0 0 1px #a0cee6;
+}
+.net-branch:focus {
+  outline: none;
+}
+.net-leaf.entry-updated,
+.entry-updated td {
+  background: #e8f7f3;
+}
+@media (max-width: 955px) {
+  .linked-schedule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .scope-panel {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+  .scope-list {
+    display: none;
+  }
+  .scope-title,
+  .scope-actions {
+    padding: 0;
+    border: 0;
+  }
+  .scope-actions .btn[data-action='net-attach'] {
+    flex-basis: auto;
+  }
+  .scope-mobile {
+    display: block;
+    flex: 1 1 210px;
+    min-width: 0;
+  }
+  .scope-mobile label {
+    display: none;
+  }
+  .scope-mobile select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+@container (max-width:705px) {
+  .schedule-table,
+  .schedule-table tbody {
+    display: block;
+  }
+  .schedule-table thead {
+    display: none;
+  }
+  .schedule-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    gap: 8px 12px;
+    border-top: 1px solid #d9e6ee;
+    padding: 14px 16px;
+  }
+  .schedule-table tr td {
+    display: block;
+    border: 0;
+    padding: 0 !important;
+    font-size: 14px;
+  }
+  .schedule-table .schedule-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .schedule-contribution {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .schedule-contribution:before {
+    content: '项目贡献';
+    display: block;
+    font-size: 12px;
+    color: #577084;
+    margin-bottom: 3px;
+  }
+  :lang(en) .schedule-contribution:before {
+    content: 'Project contribution';
+  }
+  .schedule-start {
+    text-align: right;
+  }
+  .schedule-actions,
+  .schedule-table td.empty {
+    grid-column: 1/-1;
+  }
+  .schedule-actions .row-actions {
+    gap: 10px;
+  }
+  .schedule-actions .icon-btn {
+    min-width: 38px;
+  }
+  .schedule-card .toolbar > input {
+    flex-basis: 100%;
+  }
+  .schedule-card .toolbar > .btn {
+    flex: 1 1 auto;
+  }
+  .schedule-card .table-footer {
+    font-size: 13px;
+  }
+  .schedule-table tr:hover {
+    background: #f7fbfe;
+  }
+  .schedule-table tr:hover td {
+    background: transparent;
+  }
+  .schedule-table .entry-updated {
+    background: #e8f7f3;
+  }
+}
+@media (max-width: 560px) {
+  .scope-ancestors {
+    display: none;
+  }
+  .scope-mobile {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .scope-panel {
+    justify-content: space-between;
+  }
+  .scope-panel .scope-title {
+    width: 100%;
+  }
+  .scope-actions {
+    order: 4;
+    width: 100%;
+  }
+  .scope-panel .btn.small {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .scope-title {
+    font-size: 14px;
+  }
+  .net-leaf button:first-child {
+    flex: 1 1 110px;
+  }
+  .net-leaf {
+    padding-inline: 5px;
+  }
+  .net-leaf .linked-power small {
+    font-size: 11px;
+  }
+}

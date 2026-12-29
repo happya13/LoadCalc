@@ -1,0 +1,314 @@
+{
+  "format": "loadcalc-project",
+  "version": 5,
+  "project": {
+    "version": 5,
+    "name": "智造园区 · 分相与启动精算示例",
+    "code": "LC-EX-05",
+    "location": "中国上海",
+    "duty": "standby",
+    "phases": 3,
+    "frequency": 50,
+    "voltage": 400,
+    "altitude": 100,
+    "temperature": 40,
+    "targetLoad": 80,
+    "voltageDip": 20,
+    "stepCount": 4,
+    "loads": [
+      {
+        "id": "l1",
+        "name": "走廊照明",
+        "pf": 0.95,
+        "step": 1,
+        "phase": "L1",
+        "zone": "公共走廊",
+        "itemCode": "EQ-01",
+        "thdi": 25,
+        "source": "教学假设 v1，非规范值",
+        "method": "area",
+        "area": 1250,
+        "density": 8
+      },
+      {
+        "id": "l2",
+        "name": "办公插座",
+        "pf": 0.9,
+        "step": 1,
+        "phase": "L2",
+        "zone": "办公区域",
+        "itemCode": "EQ-02",
+        "thdi": 15,
+        "source": "教学假设 v1，非规范值",
+        "demand": 65,
+        "type": "general",
+        "kw": 18,
+        "qty": 1,
+        "efficiency": 100,
+        "start": "direct"
+      },
+      {
+        "id": "l3",
+        "name": "消防泵",
+        "pf": 0.85,
+        "step": 2,
+        "itemCode": "EQ-03",
+        "startSeconds": 4,
+        "source": "教学假设 v1，非规范值",
+        "demand": 100,
+        "type": "motor",
+        "kw": 37,
+        "qty": 1,
+        "efficiency": 92,
+        "start": "star"
+      },
+      {
+        "id": "l4",
+        "name": "排风机",
+        "pf": 0.85,
+        "step": 2,
+        "itemCode": "EQ-04",
+        "startDelay": 3,
+        "startSeconds": 2,
+        "secondAmps": 32,
+        "secondPf": 0.8,
+        "secondSeconds": 2,
+        "source": "教学假设 v1，非规范值",
+        "method": "utilization",
+        "utilization": 50,
+        "maxFactor": 1.4,
+        "type": "motor",
+        "kw": 15,
+        "qty": 2,
+        "efficiency": 90,
+        "start": "soft"
+      },
+      {
+        "id": "l5",
+        "name": "控制室 UPS",
+        "pf": 0.95,
+        "step": 4,
+        "itemCode": "EQ-05",
+        "thdi": 30,
+        "pfBasis": "true",
+        "source": "教学假设 v1，非规范值",
+        "demand": 80,
+        "type": "ups",
+        "kw": 30,
+        "qty": 1,
+        "efficiency": 95,
+        "start": "direct",
+        "rechargeKw": 2
+      },
+      {
+        "id": "l6",
+        "name": "送风机",
+        "pf": 0.85,
+        "step": 2,
+        "itemCode": "EQ-06",
+        "startDelay": 0,
+        "startSeconds": 4,
+        "source": "教学假设 v1，非规范值",
+        "method": "utilization",
+        "utilization": 30,
+        "maxFactor": 1.6,
+        "type": "motor",
+        "kw": 7.5,
+        "qty": 4,
+        "efficiency": 90,
+        "start": "soft"
+      }
+    ],
+    "network": {
+      "nodes": [
+        {
+          "id": "root",
+          "kind": "project",
+          "name": "",
+          "parent": null,
+          "kp": 100,
+          "kq": 100,
+          "mode": "row",
+          "source": "教学假设 v1，非规范值",
+          "members": []
+        },
+        {
+          "id": "A",
+          "kind": "building",
+          "name": "综合楼",
+          "parent": "root",
+          "kp": 95,
+          "kq": 97,
+          "mode": "row",
+          "source": "教学假设 v1，非规范值",
+          "members": []
+        },
+        {
+          "id": "B",
+          "kind": "panel",
+          "name": "动力柜",
+          "parent": "A",
+          "kp": 95,
+          "kq": 98,
+          "mode": "row",
+          "source": "教学假设 v1，非规范值",
+          "members": []
+        },
+        {
+          "id": "C",
+          "kind": "group",
+          "name": "通风机组",
+          "parent": "B",
+          "kp": 100,
+          "kq": 100,
+          "mode": "table",
+          "source": "教学假设 v1，非规范值",
+          "members": [
+            "l4",
+            "l6"
+          ]
+        },
+        {
+          "id": "D",
+          "kind": "panel",
+          "name": "照明及插座柜",
+          "parent": "A",
+          "kp": 90,
+          "kq": 95,
+          "mode": "row",
+          "source": "教学假设 v1，非规范值",
+          "members": [
+            "l1",
+            "l2"
+          ]
+        },
+        {
+          "id": "E",
+          "kind": "panel",
+          "name": "保障电源柜",
+          "parent": "root",
+          "kp": 100,
+          "kq": 100,
+          "mode": "row",
+          "source": "教学假设 v1，非规范值",
+          "members": [
+            "l3",
+            "l5"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "id": "c0",
+          "name": "正常",
+          "off": [
+            "l3"
+          ]
+        },
+        {
+          "id": "c1",
+          "name": "消防",
+          "off": [
+            "l2",
+            "l4",
+            "l6"
+          ]
+        },
+        {
+          "id": "c2",
+          "name": "应急",
+          "off": [
+            "l2",
+            "l3",
+            "l4",
+            "l6"
+          ]
+        },
+        {
+          "id": "c3",
+          "name": "检修",
+          "off": [
+            "l2",
+            "l3",
+            "l6"
+          ]
+        },
+        {
+          "id": "c4",
+          "name": "最大负荷",
+          "off": []
+        }
+      ],
+      "active": "c0",
+      "parameters": {
+        "entries": [
+          {
+            "key": "demand",
+            "value": 65,
+            "name": "办公插座",
+            "source": "教学假设 v1，非规范值"
+          },
+          {
+            "key": "utilization",
+            "value": 50,
+            "name": "排风机",
+            "source": "教学假设 v1，非规范值"
+          },
+          {
+            "key": "maxFactor",
+            "value": 1.4,
+            "name": "排风机逐行值",
+            "source": "教学假设 v1，非规范值"
+          },
+          {
+            "key": "density",
+            "value": 8,
+            "name": "走廊照明",
+            "source": "教学假设 v1，非规范值"
+          }
+        ],
+        "matrix": {
+          "ne": [
+            1,
+            5,
+            10,
+            20
+          ],
+          "ku": [
+            20,
+            40,
+            60,
+            80
+          ],
+          "values": [
+            [
+              3,
+              2,
+              1.55,
+              1.2
+            ],
+            [
+              2.2,
+              1.55,
+              1.3,
+              1.15
+            ],
+            [
+              1.9,
+              1.4,
+              1.22,
+              1.12
+            ],
+            [
+              1.6,
+              1.3,
+              1.15,
+              1.08
+            ]
+          ],
+          "source": "教学假设 v1，非规范值"
+        }
+      }
+    }
+  }
+}

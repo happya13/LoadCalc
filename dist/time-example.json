@@ -1,0 +1,164 @@
+{
+  "format": "loadcalc-project",
+  "version": 7,
+  "project": {
+    "version": 7,
+    "name": "机加工车间 · 八小时班次教学示例",
+    "code": "LC-TIME-01",
+    "location": "",
+    "duty": "general",
+    "phases": 3,
+    "frequency": 50,
+    "voltage": 400,
+    "altitude": 100,
+    "temperature": 30,
+    "targetLoad": 100,
+    "voltageDip": null,
+    "stepCount": 4,
+    "loads": [
+      {
+        "id": "lighting",
+        "name": "车间照明",
+        "type": "lighting",
+        "kw": 12,
+        "qty": 1,
+        "pf": 0.96,
+        "efficiency": 100,
+        "demand": 100,
+        "step": 1,
+        "start": "direct",
+        "source": "教学示例 · 设备和运行参数均为假设值"
+      },
+      {
+        "id": "compressor",
+        "name": "螺杆空压机",
+        "type": "motor",
+        "kw": 37,
+        "qty": 1,
+        "pf": 0.87,
+        "efficiency": 92,
+        "demand": 90,
+        "step": 2,
+        "start": "soft",
+        "source": "教学示例 · 半小时循环，读数为虚构样本"
+      },
+      {
+        "id": "extraction",
+        "name": "除尘风机组",
+        "type": "motor",
+        "kw": 7.5,
+        "qty": 2,
+        "pf": 0.89,
+        "efficiency": 90,
+        "demand": 84,
+        "step": 3,
+        "start": "vfd",
+        "source": "教学示例 · 时序有功为两台风机合计输入"
+      },
+      {
+        "id": "line",
+        "name": "数控加工线",
+        "type": "general",
+        "kw": 80,
+        "qty": 1,
+        "pf": 0.95,
+        "efficiency": 100,
+        "demand": 90,
+        "step": 4,
+        "start": "direct",
+        "source": "教学示例 · 三批加工任务，班中休息半小时"
+      },
+      {
+        "id": "bench",
+        "name": "检修工作台",
+        "type": "general",
+        "kw": 9,
+        "qty": 1,
+        "pf": 0.92,
+        "efficiency": 100,
+        "demand": 80,
+        "step": 2,
+        "start": "direct",
+        "source": "教学示例 · 仅检修工况投入"
+      }
+    ],
+    "network": {
+      "nodes": [
+        {
+          "id": "root",
+          "kind": "project",
+          "name": "",
+          "parent": null,
+          "kp": 100,
+          "kq": 100,
+          "mode": "row",
+          "source": "教学示例 · 车间总进线",
+          "members": []
+        }
+      ],
+      "cases": [
+        {
+          "id": "production",
+          "name": "生产",
+          "off": ["bench"],
+          "steps": [["lighting"], ["compressor"], ["extraction"], ["line"]]
+        },
+        {
+          "id": "maintenance",
+          "name": "检修",
+          "off": ["compressor", "extraction", "line"],
+          "steps": [["lighting"], ["bench"]]
+        }
+      ],
+      "active": "production",
+      "parameters": { "entries": [], "matrix": null }
+    },
+    "timeSeries": {
+      "duration": 28800,
+      "interval": 900,
+      "profiles": [
+        {
+          "id": "compressor",
+          "offset": 180,
+          "states": [
+            { "name": "加载", "seconds": 780, "kw": 39, "pf": 0.87 },
+            { "name": "卸载", "seconds": 420, "kw": 11, "pf": 0.64 },
+            { "name": "待机", "seconds": 600, "kw": 0.6, "pf": 0.86 }
+          ]
+        },
+        {
+          "id": "extraction",
+          "offset": 600,
+          "states": [
+            { "name": "上午除尘", "seconds": 13800, "kw": 14, "pf": 0.89 },
+            { "name": "低速通风", "seconds": 1800, "kw": 3, "pf": 0.76 },
+            { "name": "下午除尘", "seconds": 11700, "kw": 14, "pf": 0.89 },
+            { "name": "停机", "seconds": 900, "kw": 0, "pf": 1 }
+          ]
+        },
+        {
+          "id": "line",
+          "offset": 900,
+          "states": [
+            { "name": "预热", "seconds": 900, "kw": 24, "pf": 0.9 },
+            { "name": "第一批加工", "seconds": 9900, "kw": 74, "pf": 0.95 },
+            { "name": "换型", "seconds": 900, "kw": 14, "pf": 0.85 },
+            { "name": "第二批加工", "seconds": 1800, "kw": 62, "pf": 0.94 },
+            { "name": "午休", "seconds": 1800, "kw": 3, "pf": 0.8 },
+            { "name": "第三批加工", "seconds": 9900, "kw": 69, "pf": 0.95 },
+            { "name": "清理", "seconds": 1800, "kw": 14, "pf": 0.85 },
+            { "name": "停机", "seconds": 900, "kw": 0, "pf": 1 }
+          ]
+        },
+        {
+          "id": "bench",
+          "offset": 0,
+          "states": [
+            { "name": "检修作业", "seconds": 1800, "kw": 7.2, "pf": 0.92 },
+            { "name": "待机", "seconds": 1800, "kw": 0.4, "pf": 0.8 }
+          ]
+        }
+      ]
+    }
+  }
+}

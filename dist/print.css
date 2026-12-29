@@ -1,0 +1,225 @@
+/* A4 report. Project-specific running captions are generated in report.js. */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .brand-header,
+  .heading,
+  .project-strip,
+  .workflow,
+  .workflow-footer,
+  .site-footer,
+  .net-bar,
+  #toast,
+  dialog {
+    display: none !important;
+  }
+  .report {
+    border: 0;
+  }
+  .report-head {
+    display: flex;
+    flex-direction: row;
+  }
+  .report h3 {
+    break-after: avoid;
+  }
+  .report tr {
+    break-inside: avoid;
+  }
+  .report .eng-status strong {
+    font-size: 13px;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 16mm 12mm 13mm;
+    @top-left {
+      font-size: 8pt;
+      color: #526a7d;
+    }
+    @top-right {
+      font-size: 8pt;
+      color: #526a7d;
+    }
+    @bottom-right {
+      content: counter(page) ' / ' counter(pages);
+      font-size: 9pt;
+      color: #526a7d;
+    }
+  }
+  html,
+  body,
+  .workbench,
+  .report,
+  #page {
+    background: white;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+  }
+  .report {
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+  .report .report-head {
+    padding-bottom: 9px;
+  }
+  .report .report-brand strong {
+    font-size: 17px;
+  }
+  .report .report-head h2 {
+    font-size: 16pt;
+  }
+  .report .report-project {
+    margin: 12px 0;
+  }
+  .report .report-project h2 {
+    font-size: 16px;
+  }
+  .report h3 {
+    margin: 16px 0 7px;
+    font-size: 13px;
+  }
+  .report .load-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid #b1c6d2;
+  }
+  .report .load-metrics > div {
+    padding: 10px;
+    font-size: 9pt;
+  }
+  .report .load-metrics strong {
+    font-size: 17px;
+    margin-top: 3px;
+  }
+  .report .metric-foot {
+    padding: 7px 10px;
+    font-size: 9pt;
+  }
+  .report .findings {
+    padding: 3px 0;
+  }
+  .report .findings > div {
+    grid-template-columns: 155px 1fr;
+    padding: 6px 0;
+    font-size: 10pt;
+  }
+  .report .chart-header {
+    padding: 0;
+    font-size: 9pt;
+  }
+  .report .chart {
+    padding: 0;
+    break-inside: avoid;
+  }
+  .report .chart svg {
+    height: 158px;
+    width: 100%;
+  }
+  .report .table-wrap {
+    display: block;
+    overflow: visible;
+  }
+  .report .analysis-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+  }
+  .report .analysis-table :is(th, td) {
+    font-size: 9pt;
+    padding: 6px 4px;
+    line-height: 1.4;
+  }
+  .report .analysis-table th {
+    background: #edf3f7 !important;
+  }
+  .report .equipment-table :is(th, td):nth-child(3) {
+    width: 15%;
+  }
+  .report p {
+    font-size: 10pt;
+    line-height: 1.55;
+  }
+  .report .keep,
+  .load-metrics {
+    break-inside: avoid;
+  }
+
+  .report-options,
+  [data-action="retry-trials"] {
+    display: none;
+  }
+  .report .net-results h3 {
+    font-size: 12pt;
+    margin: 14px 0 6px;
+  }
+  .report .net-results .net-note {
+    font-size: 9pt;
+    margin: 7px 0;
+  }
+  .report .range-summary {
+    padding: 5pt 7pt;
+    gap: 6pt;
+    font-size: 9pt;
+  }
+  .report .range-summary strong {
+    font-size: 10pt;
+  }
+  .report .net-results .analysis-table :is(th, td) {
+    padding: 5px 4px;
+  }
+  .report .analysis-table small {
+    font-size: 8pt;
+  }
+  .report .analysis-table th,
+  .report .analysis-table td {
+    white-space: normal;
+  }
+  .report .analysis-table thead {
+    display: table-header-group;
+    break-after: avoid;
+  }
+  .report .equipment-table :is(th, td):last-child {
+    width: 6%;
+  }
+  .report .equipment-table :is(th, td):nth-child(2) {
+    width: 12%;
+  }
+  .report .overview .eng-status {
+    font-size: 9pt;
+    padding: 6pt;
+    break-after: avoid;
+  }
+  .report .review-list {
+    font-size: 9.5pt;
+    margin-block: 5pt;
+  }
+  .report .review-list li,
+  .report .sign-off,
+  .report .findings > div,
+  .report .basis p,
+  .report .scope-note {
+    break-inside: avoid;
+  }
+  .report .mode-max {
+    font-size: 8pt;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .report .mode-max b {
+    font-size: 9pt;
+  }
+  .report .scope-note {
+    font-size: 9pt;
+  }
+  .report .sign-off {
+    margin-top: 12pt;
+    padding: 8pt 0;
+  }
+}
