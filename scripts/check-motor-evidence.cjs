@@ -17,12 +17,12 @@ const reject = (f) => assert.throws(f, E.ValidationError);
 for (const p of [pump, fan]) {
   const original = E.motorInput({ ...drive, ...p });
   assert.equal(original.drivenEfficiencySource, 'unknown');
-  assert.equal(E.exportProject(project(p)).version, 10);
+  assert.equal(E.exportProject(project(p)).version, 1);
   assert.equal(E.exportProject(project(p)).project.loads[0].motorPoint.drivenEfficiencySource, undefined);
   for (const drivenEfficiencySource of ['manufacturer', 'measured', 'estimated']) {
     const data = { ...p, drivenEfficiencySource };
     const file = E.exportProject(project(data));
-    assert.equal(file.version, 11);
+    assert.equal(file.version, 1);
     const copy = E.readProject(JSON.parse(JSON.stringify(file))).project;
     const x = E.calculate(copy).rows[0].operatingPoint;
     assert.equal(x.shaftKw, original.shaftKw);
@@ -34,10 +34,10 @@ for (const p of [pump, fan]) {
     assert.match(labels.summary(x), /Pump efficiency|Fan efficiency/);
     assert.ok(E.sensitivity(copy).every((t) => Number.isFinite(t.impact)));
     const lib = E.exportTemplates([{ id: 't', name: 'B', load: load(data) }]);
-    assert.equal(lib.version, 6);
+    assert.equal(lib.version, 1);
     assert.deepEqual(E.readTemplates(lib)[0].load.motorPoint, copy.loads[0].motorPoint);
-    reject(() => E.readTemplates({ ...lib, version: 5 }));
-    reject(() => E.readProject({ ...file, version: 10, project: { ...copy, version: 10 } }));
+    reject(() => E.readTemplates({ ...lib, version: 2 }));
+    reject(() => E.readProject({ ...file, version: 2, project: { ...copy, version: 2 } }));
     console.log(labels.summary(x));
   }
 }
@@ -71,4 +71,4 @@ for (const config of [{}, { efficiencySource: 'noLoad', noLoadKw: 0.6 }]) {
   assert.ok(Math.abs(x.p - 9.95) < 1e-8);
   console.log(x.method, '9.95 kW -> %', x.shaftLoad);
 }
-console.log('Driven equipment provenance, v10/v11, templates, slip and current warnings, inverse checks OK');
+console.log('Driven equipment provenance, templates, slip and current warnings, inverse checks OK');

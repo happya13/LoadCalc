@@ -277,7 +277,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     }
     if (a === 'export') {
       download(
-        { format: 'loadcalc-parameters', version: 1, parameters: getNet().parameters },
+        { format: 'loadcalc-parameters', version: E.fileVersion, parameters: getNet().parameters },
         'loadcalc-parameters.json',
       );
       return;
@@ -292,7 +292,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     open(a, id);
   }
   function importParameters(data) {
-    if (data?.format !== 'loadcalc-parameters' || data.version !== 1)
+    if (data?.format !== 'loadcalc-parameters' || data.version !== E.fileVersion)
       throw new Error(L('Invalid parameter library', '参数库格式或版本错误'));
     open('replace', '', N.parameters(data.parameters));
   }

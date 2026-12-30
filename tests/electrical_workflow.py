@@ -56,7 +56,7 @@ def check(page):
     with page.expect_download() as dl:
         click('export')
     data = json.loads(dl.value.path().read_text(encoding='utf8'))
-    assert data['version'] == 5
+    assert data['version'] == data['project']['version'] == 1
     assert data['project']['loads'][2]['secondAmps'] == 50
     view('results')
     for target in ['计算复核', '敏感性分析', '电机分段启动', '基波中性线电流', 'L1', 'THDi']:
@@ -110,6 +110,7 @@ def check(page):
       p.loads = Array.from({length: 50}, (_,i) => ({...p.loads[i % 5], id: 'load-'+i}));
       return p;
     }""")
+    assert large['version'] == 1
     page.locator('#file-input').set_input_files({
         'name': 'large.json', 'mimeType': 'application/json', 'buffer': json.dumps(large).encode()
     })

@@ -70,9 +70,7 @@ globalThis.LoadCalcFiles = function (E, L, confirmLargeFile) {
       if (!templates.length) throw new Error(L('No templates to import.', '文件中没有可导入的模板。'));
       return { kind: 'template-import', data: { templates } };
     }
-    const imported = E.readProject(data);
-    imported.legacyFormat = data.format && data.format !== E.projectFormat;
-    return { kind: 'import', data: imported };
+    return { kind: 'import', data: E.readProject(data) };
   }
   return { download, readFile };
 };

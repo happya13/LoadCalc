@@ -58,11 +58,11 @@ function fixture() {
     );
   return { storage, tab, data };
 }
-test('FMT-01 v6 survives local storage, history and draft recovery', () => {
+test('FMT-01 mode steps survive local storage, history and draft recovery', () => {
   const { tab } = fixture();
   const store = tab();
-  const legacy = require('../dist/load-network-example.json').project;
-  const base = store.save(legacy);
+  const example = require('../dist/load-network-example.json').project;
+  const base = store.save(example);
   const moved = E.moveStep(base.project, 1, 4);
   const current = store.save(moved, base);
   store.draft('backup', moved);
@@ -70,7 +70,7 @@ test('FMT-01 v6 survives local storage, history and draft recovery', () => {
   assert.deepEqual(reopened.active().project, moved);
   assert.deepEqual(reopened.get(current.id).history[0].project, base.project);
   assert.deepEqual(reopened.list().drafts[0].project, moved);
-  assert.equal(moved.version, 6);
+  assert.equal(moved.version, 1);
 });
 test('API-09 row matching accepts the same legacy IDs as calculate', () => {
   const raw = E.defaults();
@@ -86,9 +86,9 @@ test('CAL-04 maxima include ties across addition orders and exclude real differe
   p.network = E.network.empty();
   p.network.active = 'a';
   p.network.cases = [
-    { id: 'a', name: 'Forward', off: [] },
+    { id: 'a', name: 'Forward', off: [], steps: [['l0'], ['l1'], ['l2']] },
     { id: 'b', name: 'Reverse', off: [], steps: [['l2'], ['l1'], ['l0']] },
-    { id: 'c', name: 'Smaller', off: ['l2'] },
+    { id: 'c', name: 'Smaller', off: ['l2'], steps: [['l0'], ['l1']] },
   ];
   const model = ReportData.build(p);
   for (const m of Object.values(model.maxima))

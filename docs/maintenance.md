@@ -14,7 +14,8 @@ project-files → engine.normalize → network.prepare → electrical calculatio
 
 The browser entry point is `dist/app.js`. It controls navigation, pending imports and confirmation. The engine accepts plain data. Keep DOM access in the UI modules. The time-series module takes the engine lazily so both modules can initialize in Node and in a browser. Check script order in `index.html`, the worker imports and the browser tests after changing a module dependency.
 
-- Validate unknown file versions before editing. Preserve old readers' fixtures. Match active-mode steps across calculation, storage summaries, sensitivity, profiles and reports. Test an inactive row and a reordered mode.
+- Accept only LoadCalc v1 JSON for projects, template libraries, combined backups and engineering parameters. Test direct project objects and standard file exports. Reject unknown formats and missing or incorrect versions.
+- Require explicit `network.cases[].steps` for each operating mode. Use `[]` when all loads are off. Match active-mode steps across calculation, storage summaries, sensitivity, profiles and reports. Test an inactive row and a reordered mode.
 - Custom algorithms are experimental. Bind the same engine to report, store and simulation adapters. Recompute whenever the algorithm changes. Report missing range data explicitly.
 - Check the latest template snapshot at export time. Compare the original edit revision under the write lock. Keep damaged records available for raw download. Recover readable versions into independent copies.
 - `trial-service.js` manages sensitivity jobs. `simulation-ui.js` owns simulation and meter requests. `meter-jobs.js` sends large comparisons and CSV exports to a worker. Ignore responses after cancellation or a context change. Test failures, a slow worker and a second request that finishes first.
@@ -24,10 +25,10 @@ The browser entry point is `dist/app.js`. It controls navigation, pending import
 
 1. Identify a maintainer, private reporting route, fallback operator and supported versions. Confirm names, copyright authority, data sources, licenses, required notices and any material use of AI assistance. Verify the exact files to be made public. Use synthetic examples.
 2. Review CI with read-only permissions. Confirm branch protection and release approval in the host. Review changes to pinned Action commits and wheel hashes before merging. Recheck advisories for the selected Node.js, Chromium and Python tool versions. The app has no npm runtime dependencies.
-3. Update the development or release version and matching changelog heading. Run all checks in CONTRIBUTING.md. Exercise the previous version's files and a project with multiple modes, drafts, templates and history in clean browser profiles.
+3. Update the development or release version and matching changelog heading. Run all checks in CONTRIBUTING.md. In clean browser profiles, test v1 imports and exports with multiple modes, templates and engineering parameters. Verify that drafts and history reopen correctly.
 4. From a clean standalone Git checkout, run `python scripts/package-source.py ../build-a` and repeat with `../build-b`. Use Python 3.10 or newer. The output directories must be outside the checkout. Compare both ZIP SHA-256 values. The JSON manifest records the commit, archive digest and every file digest. Keep one archive per version. This command does not sign, tag or publish the result.
 5. Extract the final ZIP in a fresh directory. Run the checks again, start the server, verify the home page, worker scripts, example CSV, both notices and the bilingual print flow. Check the new archive against the approved commit. Verify the tag and signature separately if used.
-6. For deployment, retain an immutable copy of the previous static directory and digest. Switch the complete site together. Verify a fresh page load without cached scripts. If reopening a backup fails or results disagree, pause updates, preserve the new-format data and switch application files back in an isolated origin first. Follow SECURITY.md before restoring data.
+6. For deployment, retain an immutable copy of the previous static directory and digest. Switch the complete site together. Verify a fresh page load without cached scripts. If reopening a backup fails or results disagree, pause updates, preserve the saved data and switch application files back in an isolated origin first. Follow SECURITY.md before restoring data.
 
 ## Diagnosing failures
 

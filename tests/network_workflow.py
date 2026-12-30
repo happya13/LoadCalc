@@ -33,6 +33,12 @@ def check(page):
             click(action)
         return json.loads(dl.value.path().read_text(encoding='utf8'))
 
+    def import_parameters(data):
+        with page.expect_file_chooser() as chooser:
+            click('net-import')
+        chooser.value.set_files({'name': 'p.json', 'mimeType': 'application/json',
+                                 'buffer': json.dumps(data).encode()})
+
     view('network')
     click('net-child', 'root')
     page.fill('#f-name', '新建筑')
@@ -70,11 +76,12 @@ def check(page):
     page.fill('#net-csv', 'ne\t10\t70\n1\t2.0\t1.2\n10\t1.3\t1.1')
     submit()
     params = export('net-export')
+    assert params['format'] == 'loadcalc-parameters' and params['version'] == 1
     assert params['parameters']['matrix']['values'][1][1] == 1.1
-    with page.expect_file_chooser() as chooser:
-        click('net-import')
-    chooser.value.set_files({'name': 'p.json', 'mimeType': 'application/json',
-                             'buffer': json.dumps(params).encode()})
+    import_parameters(dict(params, version=2))
+    expect(page.locator('#toast')).to_have_text('参数库格式或版本错误')
+    assert export('net-export') == params
+    import_parameters(params)
     submit()
     click('net-tab', 'tree')
     click('net-load', branch)
@@ -219,7 +226,9 @@ def check(page):
     save_and_reload()
     view('sequence')
     assert '走廊照明' in lane.inner_text()
-    assert export()['version'] == moved['version'] == 6
+    reopened = export()
+    assert reopened['version'] == reopened['project']['version'] == 1
+    assert reopened['project'] == moved
     # SEQ-06. Lighting already occupies the last group alone.
     click('add-step')
     page.select_option('#f-stepLoad', 'l1')

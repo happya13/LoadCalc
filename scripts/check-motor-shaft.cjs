@@ -40,18 +40,18 @@ for (const point of [reverse, ...cases.map(([p]) => ({ ...p, ...direct }))]) {
   const before = JSON.stringify(model);
   const file = E.exportProject(model);
   const stored = file.project.loads[0].motorPoint;
-  assert.equal(file.version, point.shaftSource ? 10 : 9);
+  assert.equal(file.version, 1);
   assert.deepEqual(E.readProject(JSON.parse(JSON.stringify(file))).project, file.project);
   const lib = E.exportTemplates([{ id: 't', name: 'Template', load: motor(point) }]);
-  assert.equal(lib.version, point.shaftSource ? 5 : 4);
+  assert.equal(lib.version, 1);
   assert.deepEqual(E.readTemplates(lib)[0].load.motorPoint, stored);
   const result = E.calculate(file.project);
   const x = result.rows[0].operatingPoint;
   if (point.shaftSource) {
     assert.equal(stored.shaftConfidence, x.shaftConfidence);
     assert.equal(stored.shaftLoad, point.shaftLoad);
-    reject(() => E.readProject({ ...file, version: 9, project: { ...file.project, version: 9 } }));
-    reject(() => E.readTemplates({ ...lib, version: 4 }));
+    reject(() => E.readProject({ ...file, version: 2, project: { ...file.project, version: 2 } }));
+    reject(() => E.readTemplates({ ...lib, version: 2 }));
     reject(() => E.cleanLoad(motor({ ...stored, shaftConfidence: 'forged' })));
   }
   near(E.previewCalculate(file.project).runP, x.p);
@@ -60,9 +60,9 @@ for (const point of [reverse, ...cases.map(([p]) => ({ ...p, ...direct }))]) {
   near(T.simulate(model, { duration: 3600, interval: 900, profiles: [] }).energyKwh, x.p);
   assert.equal(JSON.stringify(model), before);
 }
-const oldPoint = { pointEfficiency: 80, shaftLoad: 50 };
-assert.equal(E.exportProject(project(oldPoint)).version, 8);
-assert.equal(E.exportProject(project({ ...pump, pointEfficiency: 80 })).version, 10);
+const manualPoint = { pointEfficiency: 80, shaftLoad: 50 };
+assert.equal(E.exportProject(project(manualPoint)).version, 1);
+assert.equal(E.exportProject(project({ ...pump, pointEfficiency: 80 })).version, 1);
 assert.equal(E.calculate(project({ ...pump, pointEfficiency: 80 })).rows[0].operatingPoint.confidence, 'unknown');
 assert.equal(E.motorOperatingPoint(motor(reverse)).shaftConfidence, 'mediumLow');
 near(E.motorOperatingPoint(motor(reverse)).shaftLoad, 50);
@@ -109,4 +109,4 @@ for (const [kw, shaftLoad] of [[2.2, 100], [40, 0.01]]) {
   const measuredKw = E.motorInput({ ...row, shaftLoad }).p;
   assert.equal(E.motorInput({ ...row, shaftSource: 'input', measuredKw }).shaftLoad, shaftLoad);
 }
-console.log('Shaft evidence, separate efficiency, inverse check, bounds, v8–v10, templates, start, cycles and sensitivity OK');
+console.log('Shaft evidence, separate efficiency, inverse check, bounds, templates, start, cycles and sensitivity OK');

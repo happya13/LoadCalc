@@ -195,6 +195,9 @@ def check_latest_templates(browser):
                 with old.expect_download() as downloaded:
                     click(old, action)
                 content = json.loads(downloaded.value.path().read_text(encoding="utf8"))
+                assert content["version"] == 1
+                if action == "backup":
+                    assert content["project"]["version"] == 1
                 assert content["templates"] == expected
     finally:
         context.close()
@@ -262,6 +265,7 @@ def check_recovery(browser):
         with page.expect_download() as downloaded:
             click(page, "backup")
         backup = json.loads(downloaded.value.path().read_text(encoding="utf8"))
+        assert backup["version"] == backup["project"]["version"] == 1
         assert backup["project"]["name"] == "恢复出的独立项目"
         assert backup["templates"] == source["backup"]["templates"]
         assert not errors, errors
@@ -297,7 +301,7 @@ def check_large_backup(browser):
                 data = original["json"].encode()
                 expected = json.loads(data)
                 metrics = original["metrics"]
-                assert expected["version"] == 15
+                assert expected["version"] == expected["project"]["version"] == 1
                 assert len(expected["project"]["loads"]) == 60
                 assert all(len(load["motorPoint"]["dutySelection"]["zeroLines"]) == 9998
                            for load in expected["project"]["loads"])
@@ -409,6 +413,7 @@ def check(browser):
     with other.expect_download() as output:
         click(other, "export-templates")
     file = json.loads(output.value.path().read_text(encoding="utf8"))
+    assert file["version"] == 1
     assert file["format"] == "loadcalc-templates" and "project" not in file
     load = other.evaluate("LoadCalc.defaults().loads[0]")
     file["templates"] = [dict(id="abc", name="独立模板", load=load)]

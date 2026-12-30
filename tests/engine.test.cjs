@@ -229,7 +229,7 @@ test('template round-trip retains custom type and starting parameters', () => {
   assert.deepEqual(E.validateTemplates(copy), [t]);
   assert.throws(() => E.validateTemplates([t, t]));
 });
-test('version one project migration adds step count and repairs duplicate IDs', () => {
+test('normalization infers step count and repairs duplicate unlinked IDs', () => {
   const old = p([load({ id: 'same', step: 2 }), load({ id: 'same', step: 4 })]);
   delete old.stepCount;
   const next = E.normalize(old);
@@ -237,7 +237,7 @@ test('version one project migration adds step count and repairs duplicate IDs', 
   assert.notEqual(next.loads[0].id, next.loads[1].id);
   near(E.calculate(old).runP, E.calculate(next).runP);
 });
-test('legacy load IDs are repaired without stealing valid IDs, linked IDs fail explicitly', () => {
+test('unlinked load IDs are repaired without stealing valid IDs, linked IDs fail explicitly', () => {
   const raw = p([undefined, ' ', 'a'.repeat(257), 'load-0', 'load-0'].map((id) => load({ id })));
   const clean = E.readProject(raw).project;
   assert.equal(clean.loads[3].id, 'load-0');
@@ -249,7 +249,7 @@ test('legacy load IDs are repaired without stealing valid IDs, linked IDs fail e
     assert.throws(() => E.normalize(invalid), E.ValidationError);
   }
 });
-test('legacy IDs round-trip through a branch and a disabled mode without rewriting valid IDs', () => {
+test('normalized IDs round-trip through a branch and a disabled mode without rewriting valid IDs', () => {
   const boundary = 'a'.repeat(256);
   const invalid = ['a\rb', 'a\nb', 'a\0b'];
   const raw = p([boundary, ...invalid, 'load-1'].map((id) => load({ id })));
@@ -267,7 +267,9 @@ test('legacy IDs round-trip through a branch and a disabled mode without rewriti
     parent: 'root',
     members: ids,
   });
-  project.network.cases.push({ id: 'm', name: 'Mode', off: [ids[1]] });
+  const mode = { id: 'm', name: 'Mode', off: [ids[1]] };
+  mode.steps = E.network.syncSteps(project.loads, mode);
+  project.network.cases.push(mode);
   project.network.active = 'm';
   const restored = E.readProject(E.exportProject(project)).project;
   assert.deepEqual(restored.network.cases[0].steps, [ids.filter((id) => id !== ids[1])]);
@@ -367,10 +369,9 @@ test('site and acceptance criteria never fabricate a derating or a voltage dip',
   for (const k of ['recommended', 'candidates', 'recommendedByAlternatorBrand', 'derate', 'requiredKva'])
     assert.ok(!(k in a));
 });
-test('v2 imports ignore old preferences and embedded data. v3 round trips only load settings', () => {
-  const old = {
+test('v1 imports retain only load settings and reject unrelated file formats', () => {
+  const input = {
     ...E.defaults(),
-    version: 2,
     engineBrand: 'old',
     alternatorBrand: 'old',
     tier: 'old',
@@ -378,22 +379,22 @@ test('v2 imports ignore old preferences and embedded data. v3 round trips only l
     stepLimit: 50,
     reserve: 100,
   };
-  delete old.phases;
+  delete input.phases;
   const imported = E.readProject({
-    format: 'legacy-project',
-    version: 2,
-    project: old,
+    format: 'loadcalc-project',
+    version: 1,
+    project: input,
     catalog: [{ model: 'old' }],
     customCatalog: true,
     templates: [],
   });
   const exported = E.exportProject(imported.project, imported.templates);
-  assert.equal(exported.version, 3);
+  assert.equal(exported.version, 1);
   assert.equal(exported.format, 'loadcalc-project');
   assert.deepEqual(exported.project, E.defaults());
   assert.deepEqual(E.readProject(JSON.parse(JSON.stringify(exported))), imported);
   assert.doesNotMatch(JSON.stringify(exported), /catalog|brand|startSupport|stepLimit|reserve|tier/i);
-  assert.throws(() => E.readProject({ format: 'legacy-project', catalog: [] }));
+  assert.throws(() => E.readProject({ ...exported, format: 'other-project' }), { code: 'format' });
 });
 test('200 loads across 20 steps work at arbitrary frequency without a product database', () => {
   const loads = Array.from({ length: 200 }, (_, i) => load({ step: (i % 20) + 1, kw: 10000 }));
@@ -527,14 +528,21 @@ test('require valid method-specific inputs', () => {
   }
 });
 
-test('unsupported versions are never silently downgraded', () => {
-  const p = E.defaults(),
-    backup = E.exportProject(p, []);
-  for (const version of [0, 4, '3', 2.5]) {
+test('project, backup and template imports require a numeric v1 at every level', () => {
+  const project = E.defaults();
+  const backup = E.exportProject(project, []);
+  const library = E.exportTemplates([]);
+  assert.deepEqual([project.version, backup.version, backup.project.version, library.version], [1, 1, 1, 1]);
+  for (const version of [undefined, null, 0, 2, 15, '1', true, 1.5]) {
+    const invalid = { ...project, version };
+    assert.throws(() => E.readProject(invalid), { code: 'version' });
     assert.throws(() => E.readProject({ ...backup, version }), { code: 'version' });
-    assert.throws(() => E.readProject({ ...backup, project: { ...p, version } }), { code: 'version' });
+    assert.throws(() => E.readProject({ ...backup, project: invalid }), { code: 'version' });
+    assert.throws(() => E.readTemplates({ ...backup, project: invalid }), { code: 'version' });
+    assert.throws(() => E.readTemplates({ ...library, version }), { code: 'version', field: 'templates' });
   }
-  assert.deepEqual(E.readProject(p).project, p);
+  assert.deepEqual(E.readProject(project).project, project);
+  assert.throws(() => E.readProject({ ...project, templates: [] }), { code: 'format' });
 });
 
 test('project-only JSON excludes local templates, explicit backups preserve them', () => {
@@ -552,7 +560,7 @@ test('sparse load and template arrays produce validation errors before serializa
     assert.throws(() => read(Array(1)), { code: 'format', field: 'templates' });
 });
 
-test('pump templates raise the backup version only from v14 and preserve the inner project version', () => {
+test('v1 projects, template libraries and backups preserve pump records at every level of detail', () => {
   const pump = {
     shaftSource: 'pump', flowM3h: 360, headM: 10, fluidDensity: 1000,
     drivenEfficiency: 80, efficiencySource: 'manufacturer', pointEfficiency: 90, ratedPf: 0.8,
@@ -562,33 +570,29 @@ test('pump templates raise the backup version only from v14 and preserve the inn
   const template = (id, point) => ({
     id, name: 'Pump', load: load({ id, type: 'motor', motorPoint: { ...pump, ...point } }),
   });
-  for (const [point, projectVersion, libraryVersion, backupVersion] of [
-    [{}, 10, 5, 3],
-    [{ drivenEfficiencySource: 'measured' }, 11, 6, 3],
-    [{ drivenCondition: 'inService' }, 14, 9, 14],
-    [{ minFlowM3h: 100 }, 14, 9, 14],
-    [{ dutySelection, minFlowM3h: 100 }, 15, 10, 15],
+  for (const point of [
+    {},
+    { drivenEfficiencySource: 'measured' },
+    { drivenCondition: 'inService' },
+    { minFlowM3h: 100 },
+    { dutySelection, minFlowM3h: 100 },
   ]) {
     const entry = template('selected', point);
     const templates = [template('plain', {}), entry];
     const file = E.exportProject(p([entry.load]));
-    assert.equal(file.version, projectVersion);
     const library = E.exportTemplates(templates);
-    assert.equal(library.version, libraryVersion);
-    assert.deepEqual(E.readTemplates(library), library.templates);
     const backup = E.exportProject(basic, templates);
-    assert.equal(backup.project.version, 3);
-    assert.equal(backup.version, backupVersion);
+    assert.deepEqual([file.version, file.project.version, library.version, backup.version, backup.project.version],
+      [1, 1, 1, 1, 1]);
+    const stored = E.readProject(file).project.loads[0].motorPoint;
+    for (const [key, value] of Object.entries(point)) assert.deepEqual(stored[key], value);
+    assert.deepEqual(E.readTemplates(library)[1].load.motorPoint, stored);
+    assert.deepEqual(E.readTemplates(backup), library.templates);
     assert.deepEqual(E.readProject(JSON.parse(JSON.stringify(backup))), { project: basic, templates: library.templates });
-    if (backupVersion >= 14) {
-      assert.throws(() => E.readProject({ ...backup, version: backupVersion - 1 }), { code: 'version' });
-      assert.throws(() => E.readProject({ ...backup, project: { ...basic, version: 2 } }), { code: 'version' });
-      assert.throws(() => E.readProject({ ...basic, templates }), { code: 'version' });
-    }
   }
   const selected = template('selected', { dutySelection });
   const backup = E.exportProject(p([selected.load]), [template('service', { drivenCondition: 'aged' })]);
-  assert.equal(backup.version, 15);
+  assert.equal(backup.version, 1);
   assert.deepEqual(E.readProject(backup).project, backup.project);
 });
 
@@ -660,17 +664,15 @@ test('MNT-03 explicit starts take precedence over preset or ordinary connections
   );
 });
 
-test('API-04 reject future formats, allow editor preview after removing advanced fields', () => {
-  const raw = { ...E.defaults(), version: 99 };
-  assert.throws(() => E.calculate(raw), { code: 'version' });
-  assert.throws(() => E.previewCalculate(raw), { code: 'version' });
-  const editor = { ...raw, version: 5 };
-  assert.throws(() => E.calculate(editor), { code: 'version' });
-  assert.deepEqual(E.previewCalculate(editor), E.calculate(E.defaults()));
-  assert.equal(editor.version, 5);
+test('API-04 preview and calculation enforce the same file version', () => {
+  const raw = { ...E.defaults(), version: 2 };
+  for (const calculate of [E.calculate, E.previewCalculate, E.validate, E.exportProject])
+    assert.throws(() => calculate(raw), { code: 'version' });
+  assert.deepEqual(E.previewCalculate(E.defaults()), E.calculate(E.defaults()));
+  assert.equal(raw.version, 2);
 });
 test('project editors reject unknown versions before changing a load or its sequence', () => {
-  for (const version of [16, 0, '3', 2.5]) {
+  for (const version of [2, 0, '1', 2.5]) {
     const project = p([load(), load({ id: 'other', step: 2 })], { version, stepCount: 2, future: 1 });
     const before = structuredClone(project);
     for (const edit of [
@@ -686,17 +688,16 @@ test('project editors reject unknown versions before changing a load or its sequ
       assert.deepEqual(project, before);
     }
   }
-  const legacy = p([load()], { version: 1 });
-  const advanced = E.upsertLoad(legacy, load({ zone: 'East' }), { id: 'test' });
-  assert.equal(advanced.version, 5);
-  assert.equal(E.upsertLoad(advanced, load(), { id: 'test' }).version, 3);
-  assert.equal(E.removeLoad(advanced, 'test').version, 3);
+  const advanced = E.upsertLoad(p([load()]), load({ zone: 'East' }), { id: 'test' });
+  assert.equal(advanced.version, 1);
+  assert.equal(E.upsertLoad(advanced, load(), { id: 'test' }).version, 1);
+  assert.equal(E.removeLoad(advanced, 'test').version, 1);
 });
 test('API-06 invalid active case must never become an all-on power summary', () => {
   const project = p([load()], { network: E.network.empty() });
   project.network.active = 'missing';
   assert.throws(() => E.runningKw(project), { field: 'cases' });
-  project.network.cases = [{ id: 'off', name: 'Off', off: ['test'] }];
+  project.network.cases = [{ id: 'off', name: 'Off', off: ['test'], steps: [] }];
   assert.throws(() => E.runningKw(project), { field: 'cases' });
   project.network.active = 'off';
   assert.equal(E.runningKw(project), 0);

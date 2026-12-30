@@ -1,8 +1,8 @@
 {
   "format": "loadcalc-project",
-  "version": 7,
+  "version": 1,
   "project": {
-    "version": 7,
+    "version": 1,
     "name": "机加工车间 · 八小时班次教学示例",
     "code": "LC-TIME-01",
     "location": "",

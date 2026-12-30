@@ -7,7 +7,6 @@
   const secondStage = ['secondAmps', 'secondPf', 'secondSeconds'];
   const timing = ['startDelay', 'startSeconds', ...secondStage];
   const extra = Object.freeze(['phase', 'zone', 'itemCode', 'thdi', 'pfBasis', ...timing]);
-  const advanced = (l) => extra.some((k) => l?.[k] !== undefined);
   const motor = (l) =>
     l.method !== 'area' && (l.type === 'motor' || (l.type === 'custom' && l.behavior === 'motor'));
   const code = (s) => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -224,7 +223,6 @@
   const trialMetrics = (rows, supply) => simulate(rows, supply, false, false, true);
   return {
     extra,
-    advanced,
     motor,
     code,
     validate,

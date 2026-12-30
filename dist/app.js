@@ -144,8 +144,8 @@
         );
       if (e.code === 'version')
         return L(
-          'Unsupported project version. Use a compatible LoadCalc version.',
-          '项目版本不受支持，请使用兼容的 LoadCalc 版本。',
+          `Unsupported file version. Expected v${E.fileVersion}.`,
+          `文件版本不受支持，请使用 v${E.fileVersion} 格式。`,
         );
       if (e.code === 'text')
         return L(`${f}: enter 1–${e.max} characters.`, `${f}：请输入 1–${e.max} 个字符。`);
@@ -184,7 +184,6 @@
   });
   function changed() {
     trials.reset();
-    project.version = E.versionOf(project);
     session.changed();
   }
   function backupCurrent() {
@@ -345,8 +344,7 @@
       $('#page .net-config .primary')?.focus({ preventScroll: true });
     },
     commit(network, context) {
-      const next = { ...project, network };
-      project = E.normalize({ ...next, version: E.versionOf(next) });
+      project = E.normalize({ ...project, network });
       const { action, id, target, moved } = context;
       if (action === 'move') followLoad(id);
       else if (
@@ -387,7 +385,7 @@
       const next = { ...project };
       if (config) next.timeSeries = config;
       else delete next.timeSeries;
-      project = E.normalize({ ...next, version: E.versionOf(next) });
+      project = E.normalize(next);
       changed();
       closeModal();
       render();
@@ -405,7 +403,7 @@
   function refreshResult(input) {
     const key = JSON.stringify(input);
     if (key === calculationKey) return;
-    result = input === project ? E.calculate(input) : E.previewCalculate(input);
+    result = E.calculate(input);
     calculationKey = key;
     reportData = null;
   }
@@ -714,10 +712,6 @@
             L('Load', '负载'),
           )
         : '';
-    const migration =
-      a === 'import' && pendingImport.legacyFormat
-        ? `<p class="notice">${L('Legacy file. Check units and coefficients before saving.', '旧格式文件，请核对单位及系数后再保存。')}</p>`
-        : '';
     const incoming = a === 'import' ? pendingImport.templates?.length : 0;
     const templateOption = incoming
       ? `<label><input id="import-templates" type="checkbox" ${templates.length ? '' : 'checked'}> ${L(
@@ -727,7 +721,7 @@
       : '';
     modal(
       title,
-      `<div class="modal-body"><p>${text}</p>${stepLoad}${migration}${templateOption}<div id="modal-error" class="modal-error" role="alert"></div></div>`,
+      `<div class="modal-body"><p>${text}</p>${stepLoad}${templateOption}<div id="modal-error" class="modal-error" role="alert"></div></div>`,
       `<div class="modal-footer">${btn(L('Cancel', '取消'), 'close-modal')}${btn(L('Confirm', '确认'), 'confirm', '', 'primary')}</div>`,
     );
   }

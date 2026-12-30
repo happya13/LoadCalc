@@ -41,24 +41,18 @@ The stylesheet requests fonts from Google Fonts. This exposes connection details
 
 For multi-step or delayed starts, the simultaneous reference starts all entries at time zero and retains each motor stage. Both scenarios use the same peak calculation over the complete startup sequence. Untimed inrush is held throughout the step.
 
-### Saved file versions
+### JSON files
 
-Projects and standalone template libraries each use the highest format version required by their fields. A combined backup keeps the project version inside. Templates with saved zero-flow exclusions raise the outer version to v15. Condition or minimum flow requires at least v14. Earlier template fields leave the outer version unchanged.
+All JSON files use `version: 1`, including the project inside a backup.
 
-| Motor operating point data | Project `loadcalc-project` | Standalone library `loadcalc-templates` |
-|---|---|---|
-| Pump duty selection with zero-flow exclusions `motorPoint.dutySelection` | v15 | v10 |
-| Pump or fan condition `motorPoint.drivenCondition` or minimum pump flow `motorPoint.minFlowM3h` | v14 | v9 |
-| `motorPoint.pumpFlow`, `pumpCurve`, `pumpPressure.velocitySource` or `pumpPressure.flowSource` set to `unsynced` | v13 | v8 |
-| Other pump pressure readings `motorPoint.pumpPressure` | v12 | v7 |
-| Pump or fan efficiency source `motorPoint.drivenEfficiencySource` | v11 | v6 |
-| Shaft load source `motorPoint.shaftSource` without a pump or fan efficiency source | v10 | v5 |
-| Motor efficiency source `motorPoint.efficiencySource` only | v9 | v4 |
-| Operating point without sources | v8 | v3 |
+| Contents | `format` | Required data |
+| --- | --- | --- |
+| Project | `loadcalc-project` | `project` |
+| Project with templates | `loadcalc-project` | The same project plus `templates` |
+| Standalone template library | `loadcalc-templates` | `templates` |
+| Engineering parameters | `loadcalc-parameters` | `parameters` |
 
-Without motor operating points, projects use v7 for saved `timeSeries` settings, v6 for operating modes, v5 for advanced electrical inputs, v4 for distribution or references and v3 otherwise. Standalone libraries use v2 for other advanced inputs and v1 otherwise. When reading older projects, LoadCalc assumes three phases if omitted and discards legacy product settings. Keep your original backup because older releases reject newer formats.
-
-**Check the sequence after migration.** A legacy v4 or v5 file may omit a mode’s `steps`. LoadCalc rebuilds missing groups from the base steps, which can change the starting peak if a custom sequence was lost. A v6 mode requires an explicit plan. For v7–v15 features the declared versions must match the required formats, including the outer backup version. Version checks cannot detect every edit. Never relabel a file to downgrade it.
+You can also import a v1 project object directly. Each [operating mode](#distribution-and-modes) requires a `steps` array. Use `[]` when no loads are active.
 
 **Export JSON** saves the current project. **Backup with templates** also includes the latest saved local template library, including changes from another tab. Check the contents before sharing. An empty imported library leaves the current one intact. To replace the library, select the checkbox when importing a project with nonempty templates.
 
@@ -99,7 +93,7 @@ For help, record the version from [package.json](package.json), browser version,
 
 1. Before switching builds, keep the original application files and export each project and the template library separately. Save any needed draft or historical version as a copy. Keep the original meter CSV separately. JSON exports do not include recovery history or session readings.
 2. Try the new build in a separate browser profile or on a different port. A different folder on the same origin shares storage. Import copies, verify each mode’s sequence, peaks and templates, then save and reopen.
-3. For rollback, run the previous build in isolation. Restore backups verified with that build. Keep the newer build available for newer formats. Opening mixed history in an older build can hide a readable project.
+3. For rollback, run the previous build in isolation. Restore backups verified with that build. Keep the original browser data intact until you confirm that projects and history are readable.
 4. To remove a local installation, verify your backups, stop the server with **Ctrl+C** and remove the application directory. Browser data persists separately. Clearing site data affects every app on that origin. Check downloaded files separately.
 
 ## Part-load motor input
@@ -124,7 +118,7 @@ Set `shaftSource` and `efficiencySource` separately in `motorPoint`. The result 
 
 **Checks before use**
 
-- **B Pump and fan.** Enter operating efficiency (%) as `drivenEfficiency` and optionally record its source in `motorPoint.drivenEfficiencySource`. Pumps also support a curve lookup. Record motor efficiency separately with `efficiencySource`. Older entries with missing sources keep their values and require review.
+- **B Pump and fan.** Enter operating efficiency (%) as `drivenEfficiency` and optionally record its source in `motorPoint.drivenEfficiencySource`. Pumps also support a curve lookup. Record motor efficiency separately with `efficiencySource`. Entries with missing sources keep their values and require review.
 - **Equipment condition.** Only pumps and fans accept `motorPoint.drivenCondition`. Use `new` for newly installed equipment, `inService` for equipment in service without maintenance, `serviced` after maintenance or `aged` for aging equipment. Omit the field if unknown. For the last three states, using manufacturer pump or fan efficiency triggers a reminder to check for changes in service. Condition leaves efficiency and power unchanged.
 - **C Slip.** Use the medium rating only for line-fed squirrel-cage induction motors with constant-torque loads, accurate full-load slip and estimated shaft load of at least 50%. Exclude variable-frequency drives, synchronous motors and wound rotors. Lower estimates trigger an extra check. Match synchronous speed to frequency and pole count. See the US Department of Energy (DOE) guide on [nameplate speed rounding and voltage effects, p. 7](https://www.energy.gov/sites/prod/files/2014/04/f15/10097517.pdf#page=7).
 - **D Inferred load.** For a fixed model and parameters, electrical input rises strictly with shaft load, so a valid reading has one solution, though relative reading errors can grow at light load.
@@ -220,7 +214,7 @@ Check sampling times, operating mode, both efficiencies and their sources. Recor
 
 ### Operating efficiency
 
-- **Known efficiency at this load.** Use manufacturer data, a measurement or a nameplate entry for this specific load and speed. Auto uses a supplied value directly. Legacy v8 inputs retain their values and carry no measured label.
+- **Known efficiency at this load.** Use manufacturer data, a measurement or a nameplate entry for this specific load and speed. Auto uses a supplied value directly. A value without a source carries no measured label.
 - **Rated efficiency only.** Leave operating efficiency blank in Auto or select MotorMaster+. LoadCalc uses coefficients from [EnergyPlus Table 7](https://bigladdersoftware.com/epx/docs/24-1/engineering-reference/air-system-fans.html#table:example-motor-normalized-efficiency-curve) in `F(x) = ax/(b+x) + cx` and scales the curve to `η(x) = ηrated × F(x)/F(1)`. Four-pole curves cover 1–125 hp with coefficient interpolation on log power. The eight-pole curve applies only at 1 hp. Only the curve method assumes four poles when omitted and flags that assumption. Outside the curve range it reports an error without falling back to rated efficiency.
 - **No-load test.** Select **Estimate from measured no-load input**. Enter total input P0 (kW) per uncoupled motor at rated voltage and frequency. At zero shaft load the row draws running units × P0 and efficiency is undefined. Otherwise the estimated loss per motor is `P0 + (full-load loss − P0) × shaft load fraction²`. For balanced three-phase motors, optionally enter both no-load line current I0 (A) and terminal-to-terminal DC resistance R (Ω) at test temperature. No-load copper loss `1.5 × I0² × R / 1000` kW is diagnostic only and is never subtracted from input.
 
@@ -324,11 +318,13 @@ Assign each entry to one node. At each level, add direct demand and child output
 
 Direct utilization loads on each node use unit electrical input p and count n. Effective count is (Σnp)² / Σ(np²). Weighted Ku is Σ(npKu) / Σ(np). Both exclude extra UPS charging. A group Kmax replaces row values. The reference editor accepts CSV or tab-separated cells with Ku percentages across the top and effective counts down the first column, both ascending. Bilinear interpolation stays inside the matrix. Missing or out-of-range data triggers a warning and uses row values. Verify that interpolation is appropriate for your table.
 
-Export or import the project library as `loadcalc-parameters` v1 JSON. Applied single parameters retain a snapshot of their source. Updating the matrix recalculates all lookup groups.
+You can import and export the engineering parameter library separately. Applied single parameters retain a snapshot of their source. Updating the matrix recalculates all lookup groups.
 
 For CSV and tab-separated matrices, enter `ne` in the top-left cell. Each row must have the same number of columns as the header.
 
-Each mode stores its starting groups in `network.cases[].steps`. Empty groups are removed and the remaining groups keep their order. For example, steps 1 and 4 become steps 1 and 2. Moving loads, reordering or merging groups affects only the selected mode. A mode with no active loads has zero steps. Older projects and newly enabled loads use the base project steps. In v6 through v15, each active load must appear exactly once. Missing plans, empty groups, duplicate IDs, unknown IDs and inactive loads are rejected. Use an empty array for a mode with no active loads.
+In the editor, moving loads, reordering groups or merging groups changes only the selected mode. Newly enabled loads follow their base project steps. The editor removes empty groups and keeps the remaining order. For example, steps 1 and 4 become steps 1 and 2.
+
+In a project file, `network.cases[].steps` lists the starting groups in order. Each group must contain at least one load ID. Include every active load exactly once. The importer rejects missing plans, empty groups, duplicate or unknown IDs and references to inactive loads.
 
 ## Load profiles and meter readings
 
@@ -371,7 +367,8 @@ The browser runs ±10% sensitivity trials in a worker when active loads and non-
 ## Node.js API
 
 ```js
-const { project } = require('./dist/load-network-example.json')
+const E = require('./dist/engine.js')
+const { project } = E.readProject(require('./dist/load-network-example.json'))
 const report = require('./dist/report-data.js').build(project)
 console.log(report.rows.length, report.schedule.length)
 ```
@@ -380,7 +377,7 @@ The `rows` array contains active entries. The `schedule` array also includes ina
 
 In projects with modes, `loads[].step` is the base step. To move an existing load when editing it, pass an explicit `modeStep` option to `upsertLoad`. Otherwise the existing assignment is preserved. Use `removeLoad(project, id)` to remove an entry from the project, all modes, the distribution tree and the load profiles.
 
-Read files with `E.readProject` before editing. Edit operations reject unknown project versions above v15. Removing the last field that requires a newer format can lower the export version.
+Pass the parsed file to `E.readProject` before editing. To save your changes, write `JSON.stringify(E.exportProject(project))` to a file.
 
 The optional second argument to `build(project, result)` must come from the same normalized calculation inputs. Recalculate after edits. Missing or stale snapshots raise a validation error. Frequency and duty are part of the snapshot. The same normalization and operating-mode checks apply to calculation, sensitivity and running power summaries. Use `previewCalculate` only for temporary edits.
 
@@ -398,7 +395,7 @@ console.log(series.energyKwh, series.maxDemandKw, check.raw, check.calibration?.
 const csv = M.exportCsv(series, check)
 ```
 
-Browser globals are `LoadCalc`, `LoadCalcTimeSeries` and `LoadCalcMeasurements` respectively. Pass `{ duration, interval, profiles: [{ id, offset, states: [{ name, seconds, kw, pf }] }] }` as the second argument to `simulate(project, config, result?)`. Each load ID can have at most one profile. The optional third argument can reuse an `E.calculate(project)` result from the same project. Assign the configuration to `project.timeSeries` and call `E.exportProject(project)`. Projects without motor operating points then use v7. Motor operating points require v8 through v15 depending on the saved fields.
+Browser globals are `LoadCalc`, `LoadCalcTimeSeries` and `LoadCalcMeasurements` respectively. Pass `{ duration, interval, profiles: [{ id, offset, states: [{ name, seconds, kw, pf }] }] }` as the second argument to `simulate(project, config, result?)`. Each load ID can have at most one profile. The optional third argument can reuse an `E.calculate(project)` result from the same project. Assign the configuration to `project.timeSeries` and call `E.exportProject(project)`.
 
 Call `T.normalize(config, project)` to validate a configuration separately. For custom load methods, bind the same `engine` instance to `T.withEngine(engine).simulate(project, config)`, `require('./dist/report-data.js').withEngine(engine).build(project, result)` and `require('./dist/project-store.js').withEngine(engine).create(storage, edition, uid)`. The bundled browser workers do not load custom methods automatically.
 

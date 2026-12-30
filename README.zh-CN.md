@@ -41,24 +41,18 @@ npm start
 
 对于分步或延时启动，同时启动对照方案让所有负载在零时刻启动，并保留每台电机的各个启动阶段。两种方案均按相同方法计算整个启动过程的峰值。未设置启动时长的负载在该步骤内始终按启动冲击电流计算。
 
-### 文件格式版本
+### JSON 文件
 
-项目和独立模板库各自按字段所需的最高版本导出。含模板备份保留内层项目版本。模板中有零流量排除记录时，外层版本升至 v15。有设备状态或最低流量时，外层至少为 v14。更早的模板字段不提升外层版本。
+所有 JSON 文件及备份中的项目统一使用 `version: 1`。
 
-| 电机工作点记录 | 项目 `loadcalc-project` | 独立模板 `loadcalc-templates` |
-|---|---|---|
-| 单泵代表工况的零流量排除记录 `motorPoint.dutySelection` | v15 | v10 |
-| 泵或风机状态 `motorPoint.drivenCondition`，或泵最低适用流量 `motorPoint.minFlowM3h` | v14 | v9 |
-| 泵 `motorPoint.pumpFlow`、`pumpCurve`、`pumpPressure.velocitySource` 或 `pumpPressure.flowSource` 为 `unsynced` | v13 | v8 |
-| 其他泵进出口压力读数 `motorPoint.pumpPressure` | v12 | v7 |
-| 泵或风机效率来源 `motorPoint.drivenEfficiencySource` | v11 | v6 |
-| 轴负载率来源 `motorPoint.shaftSource`，未填泵或风机效率来源 | v10 | v5 |
-| 仅电机效率来源 `motorPoint.efficiencySource` | v9 | v4 |
-| 未注明来源的工作点 | v8 | v3 |
+| 文件内容 | `format` | 必需数据 |
+| --- | --- | --- |
+| 项目 | `loadcalc-project` | `project` |
+| 含模板备份 | `loadcalc-project` | 上述项目及 `templates` |
+| 独立模板库 | `loadcalc-templates` | `templates` |
+| 工程参数库 | `loadcalc-parameters` | `parameters` |
 
-无电机工作点时，项目按时序配置 `timeSeries` v7、工况 v6、精算参数 v5、配电结构或工程参数库 v4、基础项目 v3 选取版本。独立模板仅含精算扩展时用 v2，其余用 v1。读取旧项目时，LoadCalc 将未指定相制的项目按三相处理，并忽略旧版产品设置。较早版本无法读取超出其支持范围的格式，请保留原始备份。
-
-**迁移后请逐个工况复核启动顺序。** 旧版 v4 或 v5 文件可省略工况的 `steps`。缺少计划时，系统按基础步骤重建分组。若原有自定义顺序丢失，启动峰值可能改变。v6 工况须明确提供计划。包含 v7 至 v15 功能的文件须匹配相应格式版本，含模板备份还须满足外层版本要求。版本检查无法识别所有改动，请勿手动改低版本号。
+也可直接导入 v1 项目对象。每个[运行工况](#配电与工况)都必须提供 `steps` 数组。没有负载投入时填 `[]`。
 
 「导出 JSON」仅保存当前项目。「含模板备份」还会读取本地最新保存的整个模板库，包括其他标签页已保存的修改。分享前请核对内容。导入文件中的模板库为空时，现有模板保持不变。如需用非空模板库覆盖现有模板，请勾选项目导入对话框中的相应选项。
 
@@ -99,7 +93,7 @@ npm start
 
 1. 切换版本前保留原应用文件，逐个导出项目，另行导出模板库。需要留存的草稿或历史版本请先恢复为副本。另存原始电表 CSV。JSON 导出不包含恢复历史或会话读数。
 2. 用独立浏览器用户配置或不同端口试用新版。同一站点仅更换路径仍会共用存储。导入副本，逐个工况核对启动顺序和峰值，检查模板后保存并重新打开。
-3. 回滚时在隔离环境运行旧版，仅恢复已经该版本验证的备份。保留新版程序以读取较新格式。旧版遇到混合格式的历史版本时，可能无法显示仍然有效的项目。
+3. 回滚时在隔离环境运行旧版，仅恢复已经该版本验证的备份。确认项目和历史版本能正常读取前，请保留原始浏览器数据。
 4. 卸载本地应用时，先验证备份，按 **Ctrl+C** 停止服务，再移除应用目录。浏览器数据会单独保留。清除站点数据会影响同源的全部应用，下载文件也需另行检查。
 
 ## 电动机部分负载
@@ -124,7 +118,7 @@ npm start
 
 **使用前复核**
 
-- **B 泵和风机**　直接填写的泵或风机工作点效率（%）存入 `drivenEfficiency`，可用 `motorPoint.drivenEfficiencySource` 标记来源。泵还可用曲线查效率。电机效率来源 `efficiencySource` 单独记录。旧项目未记录来源时保留原值，提示复核。
+- **B 泵和风机**　直接填写的泵或风机工作点效率（%）存入 `drivenEfficiency`，可用 `motorPoint.drivenEfficiencySource` 标记来源。泵还可用曲线查效率。电机效率来源 `efficiencySource` 单独记录。未记录来源时保留原值，提示复核。
 - **设备状态**　仅泵和风机可选填 `motorPoint.drivenCondition`。新装用 `new`，在役未检修用 `inService`，在役已检修用 `serviced`，老化用 `aged`。未注明时省略。后三种状态若沿用厂家泵或风机效率，系统提醒复核在役偏离。状态不改变效率或功率。
 - **C 转差率**　仅限工频恒转矩笼型感应机，排除变频、同步及绕线机型。满载滑差准确且估算轴负载率 ≥ 50% 时，才可参考中置信度。低于 50% 时额外提醒复核。同步转速须与频率和极数相符。核对铭牌转速舍入和电压影响，见美国能源部（DOE）[第 7 页](https://www.energy.gov/sites/prod/files/2014/04/f15/10097517.pdf#page=7)。
 - **D 反推**　固定模型与参数时，电输入随轴负载率严格递增，有效范围内反解唯一，轻载时读数的相对误差可能被放大。
@@ -220,7 +214,7 @@ console.log(E.motorInput({ ...duty, shaftSource: 'pump', kw: 15, qty: 1,
 
 ### 选择工作点效率
 
-- **有工作点效率**　按同型号、同负载和转速的厂家数据、实测值或铭牌明确列出的工作点填写。选择「自动」时直接使用填入值。旧 v8 手填值原样保留，来源未注明时不会标成实测。
+- **有工作点效率**　按同型号、同负载和转速的厂家数据、实测值或铭牌明确列出的工作点填写。选择「自动」时直接使用填入值。未注明来源的数值不会标为实测。
 - **只有额定效率**　选择「自动」并留空工作点效率，或选 MotorMaster+ 曲线估算。按 [EnergyPlus 表 7](https://bigladdersoftware.com/epx/docs/24-1/engineering-reference/air-system-fans.html#table:example-motor-normalized-efficiency-curve) 的系数计算 `F(x) = ax/(b+x) + cx`，按额定效率缩放为 `η(x) = η额定 × F(x)/F(1)`。四极电机仅支持 1–125 hp，档间按功率对数对系数插值，八极仅支持 1 hp。缺少极数时，只有曲线法假设四极并提示。超出曲线范围会报错，不会改用额定效率。
 - **有空载试验**　明确选择「用实测空载输入估算」。填额定电压、频率下脱开负载的单机总输入 P0（kW）。轴负载率为 0 时整行输入为台数 × P0，效率不适用。其余工况按单机损耗 `P0 + (满载损耗 − P0) × 轴负载率²` 估算。平衡三相可成对填空载线电流 I0（A）与试验温度下端子间直流电阻 R（Ω）。空载铜耗 `1.5 × I0² × R / 1000` kW 仅供诊断，不从输入中扣除。
 
@@ -324,11 +318,13 @@ console.log(x.shaftKw, x.p, x.lossKw) // 14.914, 16.7573…, 1.8433… kW
 
 对各节点直属的利用系数法负载，以 p 表示单台电气输入功率，n 表示台数。有效台数为 (Σnp)² / Σ(np²)，加权利用系数 Ku 为 Σ(npKu) / Σ(np)。两项计算均不含 UPS 额外回充功率。整组 Kmax 会替代各行单独填写的最大系数。工程参数库编辑器接受 CSV 或制表符分隔的数据，首行按升序填写 Ku 百分数，首列按升序填写有效台数。双线性插值仅在矩阵范围内进行。数据缺失或超出范围时，系统会发出警告并回退到逐行输入值。请先核实所用表格是否适合插值。
 
-项目的工程参数库可按 `loadcalc-parameters` v1 JSON 格式导出或导入。应用单项参数时会保留其来源快照。更新矩阵后，系统会重新计算所有使用查表方式的负载组。
+工程参数库可单独导入或导出。应用单项参数时会保留其来源快照。更新矩阵后，系统会重新计算所有使用查表方式的负载组。
 
 导入 CSV 或制表符分隔的矩阵时，请在左上角单元格填写 `ne`。每行的列数必须与表头一致。
 
-各工况的启动分组保存在 `network.cases[].steps` 中。系统会删除空组，剩余分组保持原有顺序。例如，只剩第 1 步和第 4 步时，两者依次改为第 1 步和第 2 步。在启动顺序中移动负载、调整组序或合并分组只影响当前工况。若工况中没有负载投入，启动步骤数为零。读取早期项目或启用负载时，系统按项目基础步骤分组。v6 至 v15 的每项投入负载必须恰好出现一次。缺失启动计划、存在空组、ID 重复或未知、遗漏投入负载或引用停用负载时，系统会拒绝导入。没有投入负载时，请用空数组表示启动计划。
+在编辑器中调整负载的启动步骤、改变组序或合并分组，只影响当前工况。新启用的负载按项目基础步骤分组。编辑器会删除空组并保留其余分组的顺序。例如，只剩第 1 步和第 4 步时，两者依次改为第 1 步和第 2 步。
+
+项目文件中的 `network.cases[].steps` 按启动顺序列出各组。每组至少包含一个负载 ID，每项投入负载必须恰好出现一次。缺少启动计划、存在空组、ID 重复或未知、遗漏投入负载或引用停用负载时，系统会拒绝导入。
 
 ## 时序仿真与实测对比
 
@@ -371,7 +367,8 @@ start_s,kw
 ## Node.js API
 
 ```js
-const { project } = require('./dist/load-network-example.json')
+const E = require('./dist/engine.js')
+const { project } = E.readProject(require('./dist/load-network-example.json'))
 const report = require('./dist/report-data.js').build(project)
 console.log(report.rows.length, report.schedule.length)
 ```
@@ -380,7 +377,7 @@ console.log(report.rows.length, report.schedule.length)
 
 在含工况的项目中，`loads[].step` 表示基础步骤。编辑已有负载时，如需调整其在当前工况中的启动步骤，请将 `modeStep` 选项显式传给 `upsertLoad`。否则，原有分组保持不变。调用 `removeLoad(project, id)` 可从项目、所有工况、配电树和时序设置中移除该负载。
 
-编辑文件前请先调用 `E.readProject`。编辑接口拒绝高于 v15 的未知项目版本。移除最后一个需要较新格式的字段后，导出版本可能随之降低。
+编辑前将解析后的文件内容传给 `E.readProject` 校验。要保存修改，请将 `JSON.stringify(E.exportProject(project))` 写入文件。
 
 `build(project, result)` 的第二个参数可选。传入的结果必须来自相同的规范化计算输入。修改输入后请重新计算。快照缺失或过期会触发校验错误。快照包含频率和供电用途。负载计算、敏感性试算和运行功率汇总采用相同的规范化与工况校验规则。`previewCalculate` 仅用于临时编辑预览。
 
@@ -398,7 +395,7 @@ console.log(series.energyKwh, series.maxDemandKw, check.raw, check.calibration?.
 const csv = M.exportCsv(series, check)
 ```
 
-浏览器中相应的全局对象为 `LoadCalc`、`LoadCalcTimeSeries` 和 `LoadCalcMeasurements`。`simulate(project, config, result?)` 接受 `{ duration, interval, profiles: [{ id, offset, states: [{ name, seconds, kw, pf }] }] }`。每个负载 ID 最多配置一个周期。可选的第三个参数可复用同一项目的 `E.calculate(project)` 结果。将配置保存到 `project.timeSeries` 并调用 `E.exportProject(project)`。无电机工作点时导出 v7，含电机工作点时按工作点字段导出 v8 至 v15。
+浏览器中相应的全局对象为 `LoadCalc`、`LoadCalcTimeSeries` 和 `LoadCalcMeasurements`。`simulate(project, config, result?)` 接受 `{ duration, interval, profiles: [{ id, offset, states: [{ name, seconds, kw, pf }] }] }`。每个负载 ID 最多配置一个周期。可选的第三个参数可复用同一项目的 `E.calculate(project)` 结果。将配置保存到 `project.timeSeries` 并调用 `E.exportProject(project)`。
 
 调用 `T.normalize(config, project)` 可先检查配置。使用自定义算法时，请将同一 `engine` 实例绑定到 `T.withEngine(engine).simulate(project, config)`、`require('./dist/report-data.js').withEngine(engine).build(project, result)` 和 `require('./dist/project-store.js').withEngine(engine).create(storage, edition, uid)`。随附的浏览器 Worker 不会自动加载自定义算法。
 

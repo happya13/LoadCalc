@@ -18,11 +18,7 @@
 })(globalThis, function createEngine(createNetwork, electrical, review, createMotor, getTimeSeries, extensions) {
   'use strict';
   const projectFormat = 'loadcalc-project';
-  const projectVersion = 3;
-  const advancedVersion = 5;
-  const modeVersion = 6;
-  const timeVersion = 7;
-  const conditionVersion = 14;
+  const fileVersion = 1;
   const { input: motorInput, ratedLimit, shaftFields, shaftKeys, checkSlipSpeed, atShaftInput, pumpHead,
     pumpFlow, parsePumpCurve, pumpCurveAt } =
     createMotor({ validateField, fail });
@@ -35,17 +31,7 @@
   const pointKeys = Object.freeze([...new Set([...efficiencyKeys, ...shaftInputKeys])]);
   const storedPointKeys = [...efficiencyKeys, 'method', 'confidence'];
   const shaftPointKeys = [...shaftInputKeys, 'shaftConfidence', 'dutySelection'];
-  const hasCondition = (load) => conditionKeys.some((key) => load?.motorPoint?.[key] !== undefined);
   const hasSelection = (load) => load?.motorPoint?.dutySelection !== undefined;
-  function hasPumpData(load) {
-    const point = load?.motorPoint;
-    return (
-      point?.pumpFlow !== undefined ||
-      point?.pumpCurve !== undefined ||
-      point?.pumpPressure?.velocitySource !== undefined ||
-      point?.pumpPressure?.flowSource === 'unsynced'
-    );
-  }
   const hasPoint = (load) => load?.motorPoint !== undefined;
   const hasSource = (load) => load?.motorPoint?.efficiencySource !== undefined;
   const hasShaft = (load) => load?.motorPoint?.shaftSource !== undefined;
@@ -126,7 +112,7 @@
     custom: Object.freeze({ kw: 10, pf: 0.95, efficiency: 100 }),
   });
   const defaults = () => ({
-    version: projectVersion,
+    version: fileVersion,
     name: 'Industrial Park · Standby Power',
     code: 'LC-2026-001',
     location: 'Shanghai, China',
@@ -229,7 +215,6 @@
     if (typeof v !== 'string' || !v.trim() || v.length > max) fail('text', field, 1, max);
     return v;
   }
-  // Missing method means the original demand-factor calculation (v1–v3).
   const methodOf = (l) => (l.method === undefined ? 'demand' : l.method);
   // The same registry drives validation, editor fields, references, trials and report formulas.
   function strategy({
@@ -493,6 +478,7 @@
   }
   function validate(p) {
     if (!p || typeof p !== 'object') fail('format', 'project');
+    checkVersion(p.version);
     text(p.name, 'projectName');
     for (const key of ['code', 'location'])
       if (p[key] != null && (typeof p[key] !== 'string' || p[key].length > 120)) fail('format', key);
@@ -513,7 +499,7 @@
         unique.add(code);
       }
     }
-    if (p.network !== undefined) network.clean(p.network, p.loads, p.version >= modeVersion);
+    if (p.network !== undefined) network.clean(p.network, p.loads);
     if (p.timeSeries !== undefined) cleanTimeSeries(p.timeSeries, p);
     if (p.stepCount !== undefined) {
       validateField(p, 'stepCount');
@@ -522,7 +508,7 @@
     return p;
   }
 
-  // Allowlist project and load fields so older exports cannot carry a product database forward.
+  // Keep only the input fields used by the selected calculation method.
   function cleanLoad(l) {
     const { id, name, pf, step, type, start } = validateLoad(l);
     const rule = methods[methodOf(l)];
@@ -562,58 +548,13 @@
       Object.assign(load, { customStart: l.customStart, startFactor: l.startFactor, startPf: l.startPf });
     return load;
   }
-  // Newest first. Each feature has one pair of project and standalone template versions.
-  const motorFormats = [
-    { project: 15, template: 10, matches: hasSelection },
-    { project: conditionVersion, template: 9, matches: hasCondition },
-    { project: 13, template: 8, matches: hasPumpData },
-    { project: 12, template: 7, matches: (load) => load?.motorPoint?.pumpPressure !== undefined },
-    { project: 11, template: 6, matches: (load) => load?.motorPoint?.drivenEfficiencySource !== undefined },
-    { project: 10, template: 5, matches: hasShaft },
-    { project: 9, template: 4, matches: hasSource },
-    { project: 8, template: 3, matches: hasPoint },
-  ];
-  const latestFormat = motorFormats[0];
-  function motorFormat(loads) {
-    return motorFormats.find(({ matches }) => loads.some(matches));
-  }
-  function versionOf(p) {
-    const loads = Array.isArray(p?.loads) ? p.loads : [];
-    const motor = motorFormat(loads);
-    if (motor) return motor.project;
-    if (p?.timeSeries !== undefined) return timeVersion;
-    if (p?.network?.cases?.length) return modeVersion;
-    if (loads.some(electrical.advanced)) return advancedVersion;
-    return p?.network !== undefined ? 4 : projectVersion;
-  }
-  function templateVersion(templates) {
-    const loads = templates.map((template) => template.load);
-    return motorFormat(loads)?.template ?? (loads.some(electrical.advanced) ? 2 : 1);
-  }
-  function backupMinimum(templates) {
-    // Before v14, bundled templates never raised the outer project version.
-    if (!Array.isArray(templates)) return 0;
-    const format = motorFormat(templates.map((template) => template?.load));
-    return format && format.project >= conditionVersion ? format.project : 0;
-  }
-  function checkVersion(version, maximum) {
-    if (version !== undefined && (!Number.isInteger(version) || version < 1 || version > maximum))
-      fail('version', 'project');
-  }
-  // Earlier P0 files stored medium confidence even at light load. Regrade only
-  // that legacy combination on read. Keep ordinary point validation strict.
-  function regradeLegacyLoss(l) {
-    const point = l?.motorPoint;
-    if (point?.method !== 'lossSplit' || point.efficiencySource !== 'noLoad' || point.confidence !== 'medium' ||
-        hasCondition(l) || l.start === 'vfd' || point.ratedClass !== undefined) return l;
-    if (!motorOperatingPoint(l).warnings.includes('lightLoadEfficiency')) return l;
-    return { ...l, motorPoint: { ...point, confidence: 'low' } };
+  function checkVersion(version, field = 'project') {
+    if (version !== fileVersion) fail('version', field);
   }
   function normalize(raw) {
     if (!raw || typeof raw !== 'object') fail('format', 'project');
-    const version = versionOf(raw);
-    checkVersion(raw.version, version);
     const {
+      version = fileVersion,
       name,
       code = '',
       location = '',
@@ -626,10 +567,8 @@
       targetLoad = 100,
       voltageDip = null,
       stepCount,
-      loads: rawLoads,
+      loads,
     } = raw;
-    const loads = Array.isArray(rawLoads) && version < conditionVersion
-      ? rawLoads.map(regradeLegacyLoss) : rawLoads;
     const p = validate({
       version,
       name,
@@ -647,13 +586,13 @@
       loads,
     });
     p.stepCount ??= Math.max(1, ...loads.map((l) => l.step));
-    if (raw.network !== undefined) p.network = network.clean(raw.network, loads, raw.version >= modeVersion);
+    if (raw.network !== undefined) p.network = network.clean(raw.network, loads);
     if (raw.timeSeries !== undefined) p.timeSeries = cleanTimeSeries(raw.timeSeries, p);
-    p.loads = p.network || p.timeSeries ? loads.map(cleanLoad) : migrateLoads(loads);
+    p.loads = p.network || p.timeSeries ? loads.map(cleanLoad) : normalizeUnlinkedLoads(loads);
     return p;
   }
-  // Only unlinked legacy projects can receive new IDs without breaking references.
-  function migrateLoads(loads) {
+  // Regenerating IDs is safe only when no network or time profile refers to them.
+  function normalizeUnlinkedLoads(loads) {
     const reserved = new Set(loads.map((l) => l.id).filter(validLoadId));
     const ids = new Set();
     return loads.map((l, i) => {
@@ -676,72 +615,42 @@
       if (ids.has(t.id)) fail('duplicate', 'id');
       ids.add(t.id);
       text(t.name, 'templateName', 100);
-      return { id: t.id, name: t.name, load: cleanLoad(regradeLegacyLoss(t.load)) };
+      return { id: t.id, name: t.name, load: cleanLoad(t.load) };
     });
-  }
-  function checkFileVersions(data, project, wrapped) {
-    const expected = versionOf(project);
-    const minimum = backupMinimum(data.templates);
-    // Time profiles and motor data never existed in legacy files. A lower version
-    // would let missing mode steps be regenerated before the user sees the project.
-    if (minimum || expected >= timeVersion) {
-      if ((minimum && !wrapped) || project?.version !== expected || data.version !== Math.max(expected, minimum))
-        fail('version', 'project');
-      return;
-    }
-    // v4/v5 files may contain operating modes with or without explicit steps.
-    checkVersion(data.version, expected);
-    const hasModeVersion = data.version >= modeVersion || project?.version >= modeVersion;
-    if (wrapped && hasModeVersion && data.version !== project?.version) fail('version', 'project');
   }
   function readProject(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) fail('format', 'project');
-    // Legacy envelopes use a product-specific *-project name. Validate their payload with the same schema.
     const wrapped = Object.hasOwn(data, 'format');
-    if (
-      wrapped &&
-      data.format !== projectFormat &&
-      (typeof data.format !== 'string' || !/^[a-z][a-z0-9-]*-project$/.test(data.format))
-    )
+    if (wrapped && data.format !== projectFormat) fail('format', 'project');
+    if (!wrapped && (Object.hasOwn(data, 'project') || Object.hasOwn(data, 'templates')))
       fail('format', 'project');
+    checkVersion(data.version);
     const project = wrapped ? data.project : data;
-    checkFileVersions(data, project, wrapped);
+    if (wrapped) checkVersion(project?.version);
     return {
       project: normalize(project),
       templates: data.templates == null ? null : validateTemplates(data.templates),
     };
   }
   function exportTemplates(items) {
-    const templates = validateTemplates(items);
     return {
       format: 'loadcalc-templates',
-      version: templateVersion(templates),
-      templates,
+      version: fileVersion,
+      templates: validateTemplates(items),
     };
   }
   function readTemplates(data) {
     if (data?.format === projectFormat) return readProject(data).templates ?? [];
-    if (
-      data?.format !== 'loadcalc-templates' ||
-      !Number.isInteger(data.version) ||
-      data.version < 1 ||
-      data.version > latestFormat.template
-    )
-      fail('format', 'templates');
-    const templates = validateTemplates(data.templates);
-    const expected = templateVersion(templates);
-    if (expected !== data.version && (data.version !== 1 || expected >= 3))
-      fail('version', 'templates');
-    return templates;
+    if (data?.format !== 'loadcalc-templates') fail('format', 'templates');
+    checkVersion(data.version, 'templates');
+    return validateTemplates(data.templates);
   }
   function exportProject(project, templates) {
-    const normalized = normalize(project);
-    const library = templates === undefined ? undefined : validateTemplates(templates);
     return {
       format: projectFormat,
-      version: Math.max(normalized.version, backupMinimum(library)),
-      project: normalized,
-      ...(library === undefined ? {} : { templates: library }),
+      version: fileVersion,
+      project: normalize(project),
+      ...(templates === undefined ? {} : { templates: validateTemplates(templates) }),
     };
   }
   function startingModel(l, rule) {
@@ -810,16 +719,14 @@
   // data.step is the base assignment. Only an explicit modeStep moves an existing
   // load in a mode, so a property-only edit can safely use project.loads.
   function upsertLoad(p, data, { id, nodeId, create, modeStep }) {
-    // Validate the source format before the edited fields determine the next version.
-    checkVersion(p?.version, latestFormat.project);
+    checkVersion(p?.version);
     if (!validLoadId(id)) fail('format', 'id');
     if (create) {
       if (p.loads.some((l) => l.id === id)) fail('duplicate', 'id');
     } else requireUniqueLoad(p, id);
     const load = cleanLoad({ ...data, id });
     const mode = activeMode(p);
-    // Migrate all legacy modes before changing any membership. normalize also
-    // isolates the draft, including the inactive modes and distribution tree.
+    // Isolate the distribution tree and inactive modes before changing membership.
     const next = mode ? normalize(p) : { ...p };
     if (!mode && nodeId !== undefined) next.network = structuredClone(p.network ?? network.empty());
     if (nodeId !== undefined) network.assign(next.network, id, nodeId);
@@ -844,11 +751,10 @@
         if (c.id !== mode.id || modeStep === undefined) c.steps = network.syncSteps(next.loads, c);
       }
     }
-    next.version = versionOf(next);
     return validate(next);
   }
   function removeLoad(p, id) {
-    checkVersion(p?.version, latestFormat.project);
+    checkVersion(p?.version);
     requireUniqueLoad(p, id);
     const next = normalize(p);
     next.loads = next.loads.filter((l) => l.id !== id);
@@ -861,7 +767,6 @@
         c.steps = network.syncSteps(next.loads, c);
       }
     }
-    next.version = versionOf(next);
     return validate(next);
   }
   function activeMode(p) {
@@ -871,9 +776,9 @@
     return mode;
   }
   function sequenceGroups(p) {
-    checkVersion(p?.version, latestFormat.project);
+    checkVersion(p?.version);
     const mode = activeMode(p);
-    if (mode) return network.modeSteps(p.loads, mode, p.version >= modeVersion);
+    if (mode) return network.modeSteps(p.loads, mode);
     const count = p.stepCount ?? Math.max(1, ...p.loads.map((l) => l.step));
     number(count, 1, limits.steps, 'stepCount', true);
     const groups = Array.from({ length: count }, () => []);
@@ -999,11 +904,6 @@
         fail('format', 'loads');
       return { load: numbers ? { ...load, step: numbers.get(load.id) ?? null } : load, nodeId, row };
     });
-  }
-  function previewCalculate(p) {
-    // Only the editor may have removed the last advanced field before saving.
-    checkVersion(p?.version, latestFormat.project);
-    return calculate({ ...p, version: versionOf(p) });
   }
   function calculate(p) {
     p = normalize(p);
@@ -1134,7 +1034,7 @@
     defaults,
     equipmentDefaults,
     runningKw,
-    versionOf,
+    fileVersion,
     electrical,
     audit(p, r) {
       if (r) verifySnapshot(normalize(p), r);
@@ -1213,7 +1113,7 @@
     cleanLoad,
     loadPower,
     calculate,
-    previewCalculate,
+    previewCalculate: calculate,
     validateTemplates,
     upsertLoad,
     removeLoad,

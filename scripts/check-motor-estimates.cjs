@@ -1,5 +1,5 @@
 'use strict';
-// Independent acceptance probes, separate from the original v8 tests and their fixtures.
+// Independent acceptance probes, separate from the motor calculation fixtures.
 const assert = require('node:assert/strict');
 const E = require('../dist/engine.js');
 const T = require('../dist/time-series.js');
@@ -54,7 +54,7 @@ for (const patch of [{ noLoadKw: 2.1 }, { noLoadKw: 0 }, { lineResistance: 6 }, 
   { noLoadKw: undefined }, { confidence: 'high' }, { pointEfficiency: 92 }]) reject(() => E.loadPower(make(patch)));
 const p = { ...E.defaults(), loads: [motor], stepCount: 1 };
 const file = E.exportProject(p);
-assert.equal(file.version, 9);
+assert.equal(file.version, 1);
 assert.equal(file.project.loads[0].motorPoint.confidence, 'medium');
 assert.equal(file.project.loads[0].motorPoint.method, 'lossSplit');
 for (const patch of [{ confidence: 'high' }, { method: 'direct' }]) {
@@ -63,15 +63,15 @@ for (const patch of [{ confidence: 'high' }, { method: 'direct' }]) {
   reject(() => E.readProject(tampered));
 }
 assert.deepEqual(E.readProject(JSON.parse(JSON.stringify(file))).project, file.project);
-reject(() => E.readProject({ ...file, version: 8, project: { ...file.project, version: 8 } }));
+reject(() => E.readProject({ ...file, version: 2, project: { ...file.project, version: 2 } }));
 const lib = E.exportTemplates([{ id: 't', name: 'One', load: motor }]);
-assert.equal(lib.version, 4);
+assert.equal(lib.version, 1);
 assert.deepEqual(E.readTemplates(lib)[0].load.motorPoint, file.project.loads[0].motorPoint);
 near(T.simulate(p, { duration: 3600, interval: 900, profiles: [] }).energyKwh, 19.9);
 assert.ok(E.sensitivity(p).every((t) => Number.isFinite(t.impact)));
 const manual = { ...motor, motorPoint: { shaftLoad: 50, ratedPf: 0.8, pointEfficiency: 80 } };
 assert.equal(E.motorOperatingPoint(manual).efficiencySource, 'unknown');
-assert.equal(E.exportProject({ ...p, loads: [manual] }).version, 8);
+assert.equal(E.exportProject({ ...p, loads: [manual] }).version, 1);
 for (const efficiencySource of ['manufacturer', 'measured', 'nameplate', 'curve']) {
   const mp = { shaftLoad: 50, ratedPf: 0.8, efficiencySource };
   if (efficiencySource !== 'curve') mp.pointEfficiency = 80;
@@ -80,7 +80,7 @@ for (const efficiencySource of ['manufacturer', 'measured', 'nameplate', 'curve'
   const result = E.calculate(project);
   near(result.rows[0].startS, 300);
   assert.equal(result.rows[0].operatingPoint.efficiencySource, efficiencySource);
-  assert.equal(E.exportProject(project).version, 9);
+  assert.equal(E.exportProject(project).version, 1);
   assert.ok(E.sensitivity(project).every((t) => Number.isFinite(t.impact)));
   if (efficiencySource !== 'curve') near(result.runP, 22.5);
   else assert.equal(E.exportProject(project).project.loads[0].motorPoint.pointEfficiency, undefined);
@@ -115,4 +115,4 @@ for (const [poles, hp, eta] of [[8, 1, 66], [4, 1, 77], [4, 5, 84], [4, 10, 87],
   }
 }
 console.log('Monotonic input checks', count);
-console.log('Estimates: provenance, rated anchor, scope, measured no-load, IE limits, v8/v9, templates, sensitivity, cycles OK');
+console.log('Estimates: provenance, rated anchor, scope, measured no-load, IE limits, templates, sensitivity, cycles OK');

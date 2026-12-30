@@ -145,7 +145,7 @@ test('inactive loads, delayed profiles and empty projects never contribute phant
   const p = project({}, {});
   p.network = E.network.empty();
   p.network.active = 'reduced';
-  p.network.cases = [{ id: 'reduced', name: 'Reduced', off: ['r1'] }];
+  p.network.cases = [{ id: 'reduced', name: 'Reduced', off: ['r1'], steps: [['r0']] }];
   const run = T.simulate(p, input([profile('r0', [state(600)], 60), profile('r1', [state(2000)])]));
   assert.deepEqual(run, T.simulate(project(), input([])));
   assert.equal(run.energyKwh, 0);
@@ -194,7 +194,7 @@ test('simulation rejects stale calculation snapshots', () => {
   assert.throws(() => T.simulate(p, input([]), r), E.ValidationError);
 });
 
-test('external profiles must identify exactly one original load before legacy ID migration', () => {
+test('external profiles must identify exactly one original load before unlinked IDs are normalized', () => {
   const duplicate = project({ kw: 10 }, { id: 'r0', kw: 20 });
   const missing = project({ id: undefined });
   for (const [p, id] of [
@@ -248,7 +248,7 @@ test('withEngine uses the caller’s own methods and leaves the default instance
   assert.throws(() => T.withEngine({}), TypeError);
 });
 
-test('the simulation worker runs v7 profiles and returns structured configuration errors', () => {
+test('the simulation worker runs time profiles and returns structured configuration errors', () => {
   const load = (file) => vm.runInContext(readFileSync(join(__dirname, '../dist', file), 'utf8'), worker);
   let message;
   const worker = vm.createContext({
@@ -262,7 +262,7 @@ test('the simulation worker runs v7 profiles and returns structured configuratio
   load('simulation-worker.js');
   const config = input([profile('r0', [state(10), state(2)], 5)]);
   const p = E.exportProject({ ...project({}), timeSeries: config }).project;
-  assert.equal(p.version, 7);
+  assert.equal(p.version, 1);
   worker.self.onmessage({ data: { project: p, config } });
   assert.deepEqual(message.simulation, T.simulate(p, config));
   worker.self.onmessage({ data: { project: p, config: { ...config, interval: 0 } } });

@@ -11,7 +11,8 @@ const near = (x, expected) => assert.ok(Math.abs(x - expected) < 1e-8, x + ' vs 
 
 test('the teaching project distinguishes whole-shift energy, demand and a shorter coincident peak', () => {
   const { project } = E.readProject(source);
-  assert.equal(project.version, 7);
+  assert.equal(source.version, 1);
+  assert.equal(project.version, 1);
   assert.equal(project.code, 'LC-TIME-01');
   assert.equal(project.network.active, 'production');
   const staticResult = E.calculate(project);

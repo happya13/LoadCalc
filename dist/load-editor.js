@@ -396,10 +396,10 @@ globalThis.LoadCalcEditor = function (
     if (source === 'balance') return { source, volumeM3: el.volumeM3.valueAsNumber, elapsedSeconds: el.elapsedSeconds.valueAsNumber };
     if (source === 'affinity') return { source, referenceFlowM3h: el.referenceFlowM3h.valueAsNumber,
       referenceRpm: el.referenceRpm.valueAsNumber, actualRpm: el.actualRpm.valueAsNumber, similar: el.similar.checked };
-    // Direct readings retain the v12 pressure metadata, or no provenance on earlier manual projects.
+    // Preserve an unspecified source when editing a manual pump reading.
     const saved = getState().modalState.draft.motorPoint;
-    const legacy = saved?.shaftSource === 'pump' && !saved.pumpFlow && !saved.pumpPressure && !saved.pumpCurve;
-    if (el.headMode.value === 'manual' && (source !== 'unknown' || !legacy || el.curveMode.value === 'curve'))
+    const manualOnly = saved?.shaftSource === 'pump' && !saved.pumpFlow && !saved.pumpPressure && !saved.pumpCurve;
+    if (el.headMode.value === 'manual' && (source !== 'unknown' || !manualOnly || el.curveMode.value === 'curve'))
       return { source };
   }
   function previewFlow(f) {

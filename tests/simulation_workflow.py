@@ -26,6 +26,11 @@ def check(page):
             click(action)
         return dl.value.path().read_text(encoding="utf-8-sig")
 
+    def export_project():
+        data = json.loads(download("export"))
+        assert data["version"] == data["project"]["version"] == 1
+        return data
+
     def meter(text):
         page.locator("#sim-file").set_input_files({
             "name": "meter.csv", "mimeType": "text/csv", "buffer": text.encode()
@@ -41,7 +46,7 @@ def check(page):
     click("sim-settings")
     assert "清除实测读数" not in page.inner_text("#sim-form")
     click("close-modal")
-    assert json.loads(download("export"))["version"] == 3
+    assert "timeSeries" not in export_project()["project"]
     click("time-example")
     click("confirm")
     page.wait_for_selector(".sim-metrics")
@@ -104,8 +109,7 @@ def check(page):
     page.fill('#sim-form [name="interval"]', "600")
     submit()
     assert page.locator(".sim-range").get_attribute("max") == "47"
-    saved = json.loads(download("export"))
-    assert saved["version"] == 7
+    saved = export_project()
     profile = saved["project"]["timeSeries"]["profiles"][-1]
     assert profile["id"] == "lighting" and profile["offset"] == 30
     assert profile["states"][0]["kw"] == 0
@@ -113,7 +117,7 @@ def check(page):
     page.wait_for_function("localStorage.getItem('loadcalc-active') !== null")
     page.reload(wait_until="domcontentloaded")
     simulation()
-    assert json.loads(download("export")) == saved
+    assert export_project() == saved
     assert not page.inner_text("#sim-meter")
     meter("start_s,kw\n0,91.2\n600,93.5")
     page.wait_for_selector("#sim-meter table")
@@ -131,7 +135,9 @@ def check(page):
     click("sim-clear")
     submit()
     assert not page.locator('[data-action="sim-clear"]').count()
-    assert json.loads(download("export"))["version"] == 6
+    cleared = export_project()["project"]
+    assert "timeSeries" not in cleared
+    assert cleared["network"] == saved["project"]["network"]
     assert not failures, failures
 
 

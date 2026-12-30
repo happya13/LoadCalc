@@ -54,7 +54,7 @@ test('custom methods see the same active steps in full calculations, summaries a
   assert.equal(project.loads[1].step, 2);
 });
 
-test('SEQ-01 legacy projects remove empty mode steps without merging other groups', () => {
+test('SEQ-01 initializing a new mode skips empty steps without merging other groups', () => {
   const p = E.defaults();
   const pump = p.loads.find((l) => l.step === 2);
   p.network = N.empty();
@@ -62,6 +62,7 @@ test('SEQ-01 legacy projects remove empty mode steps without merging other group
     { id: 'normal', name: 'Normal', off: [] },
     { id: 'emergency', name: 'Emergency', off: [pump.id] },
   ];
+  for (const mode of p.network.cases) mode.steps = N.syncSteps(p.loads, mode);
   p.network.active = 'normal';
   const normal = E.calculate(p);
   p.network.active = 'emergency';
@@ -170,27 +171,28 @@ test('SEQ-05 invalid mode step references are rejected and stale calculation row
   }
 });
 
-test('FMT-01 both legacy examples keep edited sequences across v6 exports', () => {
+test('FMT-01 all v1 examples include complete plans and preserve edited sequences on export', () => {
   for (const source of [
     require('../dist/load-network-example.json'),
     require('../dist/load-quality-example.json'),
+    require('../dist/time-example.json'),
   ]) {
+    assert.equal(source.version, 1);
+    assert.equal(source.project.version, 1);
     const original = E.readProject(source).project;
+    assert.deepEqual(E.exportProject(original), source);
     const moved = E.moveStep(original, 1, E.sequenceSteps(original).length);
     const file = E.exportProject(moved);
-    assert.equal(file.version, 6);
-    assert.equal(file.project.version, 6);
+    assert.equal(file.version, 1);
+    assert.equal(file.project.version, 1);
     const round = E.readProject(JSON.parse(JSON.stringify(file))).project;
     assert.deepEqual(round, moved);
     assert.equal(E.calculate(round).peakS, E.calculate(moved).peakS);
     assert.notEqual(E.calculate(round).peakS, E.calculate(original).peakS);
-    for (const version of [4, 5, 7]) {
+    for (const version of [0, 2, 6, 15, '1']) {
       assert.throws(() => E.readProject({ ...file, version }), { code: 'version' });
       assert.throws(() => E.readProject({ ...file, project: { ...moved, version } }), { code: 'version' });
     }
-    // Earlier workspaces already wrote complete mode groups under v4 and v5.
-    const transitional = { ...moved, version: source.version };
-    assert.deepEqual(E.normalize(transitional), moved);
   }
 });
 
@@ -209,15 +211,31 @@ test('FMT-02 stored plans require exact coverage, including inactive modes', () 
     const broken = structuredClone(file);
     if (steps === undefined) delete broken.project.network.cases[2].steps;
     else broken.project.network.cases[2].steps = steps;
+    const { network, loads } = broken.project;
+    assert.throws(() => N.modeSteps(loads, network.cases[2]), { code, field: 'step' });
+    assert.throws(() => N.clean(network, loads), { code, field: 'step' });
     assert.throws(() => E.readProject(broken), { code, field: 'step' });
     assert.throws(() => E.calculate(broken.project), { code });
   }
 });
 
+test('a fully inactive mode still needs an explicit empty plan on read', () => {
+  const p = sample();
+  const mode = p.network.cases[0];
+  mode.off = p.loads.map((load) => load.id);
+  delete mode.steps;
+  for (const read of [E.normalize, E.exportProject, E.sequenceSteps, E.runningKw])
+    assert.throws(() => read(p), { code: 'missingPlan', field: 'step' });
+  assert.equal(Object.hasOwn(mode, 'steps'), false);
+  mode.steps = N.syncSteps(p.loads, mode);
+  assert.deepEqual(mode.steps, []);
+  assert.equal(E.runningKw(p), 0);
+});
+
 test('API-07 property-only edits preserve mode grouping and peak even if the base step differs', () => {
-  const legacy = require('../dist/load-network-example.json').project;
-  const edit = E.upsertLoad(legacy, legacy.loads[0], { id: legacy.loads[0].id });
-  assert.deepEqual(edit.network, E.normalize(legacy).network);
+  const example = require('../dist/load-network-example.json').project;
+  const edit = E.upsertLoad(example, example.loads[0], { id: example.loads[0].id });
+  assert.deepEqual(edit.network, example.network);
   const p = E.moveStep(sample(), 1, 4);
   for (const [id, key] of [
     ['c0', 'l6'],
@@ -242,7 +260,7 @@ test('UI-03 preview and save agree when a mode has more steps or the last advanc
   base.stepCount = 1;
   base.network = N.empty();
   base.network.active = 'only';
-  base.network.cases = [{ id: 'only', name: 'Only', off: [] }];
+  base.network.cases = [{ id: 'only', name: 'Only', off: [], steps: [['l1', 'l2']] }];
   let project = E.addStepWithLoad(base, 'l2');
   const ui = LoadCalcDistribution(
     { E, L: (en) => en, fmt: String },
@@ -256,9 +274,11 @@ test('UI-03 preview and save agree when a mode has more steps or the last advanc
     network: N.empty(),
     loads: [base.loads[0], { ...base.loads[1], zone: 'Z' }],
   });
-  assert.equal(project.version, 5);
+  assert.equal(project.version, 1);
   assert.match(ui.preview(base.loads[1], 'root'), /Project contribution/);
-  assert.equal(ui.editLoad(base.loads[1], 'root', 'l2').version, 4);
+  const edited = ui.editLoad(base.loads[1], 'root', 'l2');
+  assert.equal(edited.version, 1);
+  assert.equal(Object.hasOwn(edited.loads[1], 'zone'), false);
 });
 
 test('MNT-07 deleting a load removes all references atomically and leaves other groups in order', () => {
@@ -400,8 +420,8 @@ test('matrix bilinear interpolation includes boundaries and rejects extrapolatio
 test('modes recalculate groups and steps and never insert an extra all-on case', () => {
   const p = fixture();
   p.network.cases = [
-    { id: 'only', name: 'A', off: ['b'] },
-    { id: 'empty', name: 'B', off: ['a', 'b'] },
+    { id: 'only', name: 'A', off: ['b'], steps: [['a']] },
+    { id: 'empty', name: 'B', off: ['a', 'b'], steps: [] },
   ];
   p.network.active = 'only';
   let r = E.calculate(p);
@@ -416,15 +436,14 @@ test('modes recalculate groups and steps and never insert an extra all-on case',
   assert.equal(r.runP, 0);
   assert.equal(r.comparison[1].count, 0);
 });
-test('v4 distribution migrates to v6, projects without modes keep their previous format', () => {
+test('v1 distribution preserves every mode and uses the same format with or without a network', () => {
   const p = sample(),
     file = E.exportProject(p);
-  assert.equal(file.version, 6);
-  assert.equal(file.project.version, 6);
-  assert.equal(E.exportProject({ ...E.defaults(), network: N.empty() }).version, 4);
+  assert.equal(file.version, 1);
+  assert.equal(file.project.version, 1);
+  assert.equal(E.exportProject({ ...E.defaults(), network: N.empty() }).version, 1);
   assert.deepEqual(E.readProject(JSON.parse(JSON.stringify(file))).project, p);
-  assert.throws(() => E.readProject({ ...file, version: 5 }));
-  assert.equal(E.exportProject(E.defaults()).version, 3);
+  assert.equal(E.exportProject(E.defaults()).version, 1);
   const r = E.calculate(p);
   near(r.runP, 82.8793245614);
   near(r.levels.find((x) => x.id === 'C').util.factor, 1.54);

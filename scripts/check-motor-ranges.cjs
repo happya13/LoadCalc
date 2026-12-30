@@ -107,20 +107,19 @@ const band = trial(E.inputRanges(project(edge)), 'drivenEfficiency');
 assert.ok(band.limited && band.inputLow > 72 && band.inputLow < 80);
 const checked = E.calculate(project({ ...edge, motorPoint: { ...edge.motorPoint, drivenEfficiency: band.inputLow } }));
 near(checked.runP, band.high);
-const legacy = project(load({ shaftLoad: 50, pointEfficiency: 80 }));
-const old = E.exportProject(legacy);
-assert.equal(old.version, 8);
-const uncovered = E.inputRanges(old.project);
+const manualFile = E.exportProject(project(load({ shaftLoad: 50, pointEfficiency: 80 })));
+assert.equal(manualFile.version, 1);
+const uncovered = E.inputRanges(manualFile.project);
 assert.deepEqual([uncovered.low, uncovered.high, uncovered.dominant], [null, null, null]);
 assert.equal(uncovered.partial, true);
-assert.deepEqual(E.exportProject(old.project), old);
+assert.deepEqual(E.exportProject(manualFile.project), manualFile);
 const design = ranges({ ...direct, shaftSource: 'design', shaftLoad: 50 });
 assert.ok(design.partial && design.rows[0].missing.includes('shaftLoad'));
 assert.equal(design.trials.length, 1);
 const idle = ranges({ shaftLoad: 0, efficiencySource: 'noLoad', noLoadKw: 0.6 });
 near(idle.nominal, 1.2);
 assert.equal(idle.trials.length, 0);
-console.log('Slip at 15%, inverse forward check, 50 hp curve, IE limit, clipping and old inputs OK');
+console.log('Slip at 15%, inverse forward check, 50 hp curve, IE limit, clipping and manual inputs OK');
 
 // Same-name motors at distinct Kp, plus an unchanged general load.
 const fixed = { id: 'c', name: 'Other', type: 'general', start: 'direct', step: 1, kw: 20,
@@ -148,7 +147,7 @@ bounds(b, 15.75, 22.5, 29.25);
 assert.equal(b.sensitive, true);
 assert.deepEqual(E.inputRanges(model, { ...result, rows: [...result.rows].reverse() }), both);
 assert.deepEqual({ model, result }, before);
-assert.equal(E.exportProject(model).version, 11);
+assert.equal(E.exportProject(model).version, 1);
 net.active = 'one';
 assert.throws(() => E.inputRanges(model, result), E.ValidationError);
 const one = E.inputRanges(model);

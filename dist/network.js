@@ -77,13 +77,14 @@
     return parameters({ entries: [], matrix }).matrix;
   }
   function stepNumbers(steps) {
+    if (!Array.isArray(steps)) fail('missingPlan', 'step');
     const numbers = new Map();
     steps.forEach((group, i) => {
       for (const id of group) numbers.set(id, i + 1);
     });
     return numbers;
   }
-  // Only explicit edits and legacy migration may add or remove plan members.
+  // Only the editor creates a plan or adjusts its membership. Reads never reconstruct it.
   function syncSteps(loads, mode) {
     const base = new Map(loads.map((l) => [l.id, l.step]));
     const off = new Set(mode.off);
@@ -103,11 +104,13 @@
     if (steps.length > limits.steps) fail('count', 'stepCount', 0, limits.steps);
     return steps;
   }
-  function modeSteps(loads, mode, required = false) {
-    if (mode.steps === undefined && !required) return syncSteps(loads, mode);
-    if (!Array.isArray(mode.steps)) fail('missingPlan', 'step');
-    const ids = new Set(loads.map((l) => l.id));
-    const off = new Set(mode.off);
+  function modeSteps(loads, mode) {
+    return checkedSteps(loadIds(loads), mode);
+  }
+  function checkedSteps(ids, mode) {
+    if (!Array.isArray(mode?.steps)) fail('missingPlan', 'step');
+    const off = new Set(list(mode.off, limits.loads, 'cases'));
+    check(off.size === mode.off.length && mode.off.every((id) => ids.has(id)), 'cases');
     const seen = new Set();
     const steps = list(mode.steps, limits.steps, 'step').map((group) => {
       if (!list(group, limits.loads, 'step').length) fail('emptyStep', 'step');
@@ -122,7 +125,7 @@
     if (seen.size + off.size !== ids.size) fail('missingStepLoad', 'step');
     return steps;
   }
-  function clean(net, loads, requireSteps = false) {
+  function clean(net, loads) {
     check(net);
     const ids = loadIds(loads);
     const assigned = new Set(),
@@ -170,9 +173,8 @@
       if (caseIds.has(id) || names.has(name)) fail('duplicate', 'cases');
       names.add(name);
       caseIds.add(id);
-      const off = list(c.off, 200, 'cases');
-      check(off.every((k) => ids.has(k)) && new Set(off).size === off.length, 'cases');
-      return { id, name, off: [...off], steps: modeSteps(loads, c, requireSteps) };
+      const steps = checkedSteps(ids, c);
+      return { id, name, off: [...c.off], steps };
     });
     check(cases.length ? caseIds.has(net.active) : net.active === null, 'cases');
     return { nodes, cases, active: net.active, parameters: parameters(net.parameters) };
@@ -236,7 +238,7 @@
     return { pe, mean, units, ne, ku, factor, fallback: node.mode === 'table' && factor === null };
   }
   function prepare(project, net, scenario, loadPower, amps, electrical, trial = false) {
-    const numbers = scenario ? stepNumbers(scenario.steps ?? modeSteps(project.loads, scenario)) : null,
+    const numbers = scenario ? stepNumbers(scenario.steps) : null,
       groups = new Map(),
       levels = [],
       assigned = new Map();

@@ -65,15 +65,15 @@ const project = (patch, other, kw = 15) => ({ ...E.defaults(), stepCount: 1, loa
 }] });
 const p = project(pipes), copy = JSON.stringify(p);
 const file = E.exportProject(p), imported = E.readProject(JSON.parse(JSON.stringify(file))).project;
-assert.equal(file.version, 12);
+assert.equal(file.version, 1);
 assert.equal(imported.loads[0].motorPoint.headM, undefined);
 const lib = E.exportTemplates([{ id: 't', name: 'Pump', load: p.loads[0] }]);
-assert.equal(lib.version, 7);
+assert.equal(lib.version, 1);
 assert.deepEqual(E.readTemplates(lib)[0].load.motorPoint, imported.loads[0].motorPoint);
-reject(() => E.readTemplates({ ...lib, version: 6 }), 'version');
-reject(() => E.readProject({ ...file, version: 11, project: { ...imported, version: 11 } }), 'version');
+reject(() => E.readTemplates({ ...lib, version: 2 }), 'version');
+reject(() => E.readProject({ ...file, version: 2, project: { ...imported, version: 2 } }), 'version');
 const manual = project({}, { headM: head(pipes).headM, pumpPressure: undefined });
-assert.equal(E.exportProject(manual).version, 11);
+assert.equal(E.exportProject(manual).version, 1);
 const result = E.calculate(imported);
 near(result.runP, E.calculate(manual).runP);
 near(result.peakS, E.calculate(manual).peakS);
@@ -125,5 +125,5 @@ assert.ok(clipped.limited && clipped.inputHigh < 96);
 near(clipped.high, max.p * 0.998);
 file.project.loads[0].motorPoint.pumpPressure.inKpa = 1;
 assert.equal(JSON.stringify(p), copy);
-console.log('v12/v7, manual v11, unchanged startup, absolute gauge bands, flow trials, interior maximum and clipping OK',
+console.log('Pump head, unchanged startup, absolute gauge bands, flow trials, interior maximum and clipping OK',
   bands.nominal, bands.low, bands.high, clipped.inputHigh);

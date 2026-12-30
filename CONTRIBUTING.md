@@ -29,8 +29,8 @@ Use the official repository's issue tracker, when available, for reproducible bu
 ## Pull requests
 
 - Keep changes focused. Describe the user-visible effect, tests run and any saved-file compatibility change.
-- Edit the source directly in `dist/`. The engine handles validation and migration, `network.js` manages nodes and modes, and `electrical.js` handles phase and starting calculations.
-- Include a test with expected kW, kvar, kVA and line currents for formula changes. For mode changes, verify JSON round trips and the sequence in a second mode.
+- Edit the source directly in `dist/`. The engine validates project and template data, `network.js` manages nodes and modes, and `electrical.js` handles phase and starting calculations.
+- Include a test with expected kW, kvar, kVA and line currents for formula changes. For mode changes, verify that each mode keeps its own `steps` array after a v1 JSON round trip.
 - Check both languages, desktop and mobile layouts, and the printed report after interface changes.
 - Confirm that any new code, data or assets can be redistributed with the project. Record third-party sources and include any required notices. Keep `LICENSE` and `dist/LICENSE.txt` identical.
 - State that you have permission to submit your contribution under MIT or identify the separate terms for third-party material. Disclose material AI assistance and describe the human checks performed. Keep confidential data out of prompts, fixtures and screenshots.

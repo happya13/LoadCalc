@@ -62,18 +62,18 @@ near(grouped.runQ, 21);
 near(grouped.rows[0].startS, 300);
 
 const file = E.exportProject(p);
-A.equal(file.version, 8);
+A.equal(file.version, 1);
 A.notEqual(file.project.loads[0].motorPoint, motor.motorPoint);
 const read = E.readProject(JSON.parse(JSON.stringify(file))).project;
 A.deepEqual(read.loads[0].motorPoint, motor.motorPoint);
-A.equal(E.removeLoad(read, motor.id).version, 3);
-A.throws(() => E.readProject({ ...file, version: 7, project: { ...file.project, version: 7 } }), { code: 'version' });
-A.throws(() => E.readProject({ ...file.project, version: 7 }), { code: 'version' });
+A.equal(E.removeLoad(read, motor.id).version, 1);
+A.throws(() => E.readProject({ ...file, version: 2, project: { ...file.project, version: 2 } }), { code: 'version' });
+A.throws(() => E.readProject({ ...file.project, version: 2 }), { code: 'version' });
 A.deepEqual(E.readProject(file.project).project, read);
 const templates = E.exportTemplates([{ id: 't', name: 'Test', load: motor }]);
-A.equal(templates.version, 3);
+A.equal(templates.version, 1);
 A.deepEqual(E.readTemplates(templates)[0].load.motorPoint, motor.motorPoint);
-A.throws(() => E.readTemplates({ ...templates, version: 1 }), { code: 'version' });
+A.throws(() => E.readTemplates({ ...templates, version: 2 }), { code: 'version' });
 
 const next = structuredClone(p);
 next.loads[0].motorPoint.pointEfficiency = 85;
@@ -86,7 +86,7 @@ const cfg = { duration: 3600, interval: 900, profiles: [] };
 near(T.simulate(p, cfg).energyKwh, 22.5);
 cfg.profiles.push({ id: motor.id, offset: 0, states: [{ name: 'Measured row', kw: 8, pf: 0.8, seconds: 100 }] });
 const timed = E.readProject(E.exportProject({ ...p, timeSeries: cfg })).project;
-A.equal(timed.version, 8);
+A.equal(timed.version, 1);
 near(T.simulate(timed, timed.timeSeries).energyKwh, 8);
 A.equal(JSON.stringify(p), saved);
 
@@ -113,7 +113,7 @@ near(T.simulate(linked, cfg).energyKwh, 8);
 linked.network.active = 'off';
 near(E.calculate(linked).runP, 0);
 near(T.simulate(linked, cfg).energyKwh, 0);
-A.equal(E.removeLoad(linked, motor.id).version, 7);
+A.equal(E.removeLoad(linked, motor.id).version, 1);
 
 // US DOE, Determining Electric Motor Load and Efficiency, Attachment C, p. 14.
 // The 40 hp ODP, 1,800 rpm row gives typical efficiencies, without operating PF.
@@ -135,4 +135,4 @@ for (const patch of [{ qty: 0 }, { kw: -1 }, { shaftLoad: 0 }, { pointEfficiency
 
 console.log('Motor kW: rated input / shaft / running input / losses', row.inputKw, row.shaftKw, row.p, row.lossKw);
 console.log('Running kvar / kVA / starting kVA', row.q, row.s, row.startS);
-console.log('Independent motor checks: input guards, PF, THDi, start, groups, v8, templates, trials, cycles OK');
+console.log('Independent motor checks: input guards, PF, THDi, start, groups, templates, trials, cycles OK');

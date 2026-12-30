@@ -255,9 +255,10 @@ test('extended data and valid templates round-trip with a guarded version', () =
     },
   ]);
   const file = E.exportProject(p);
-  assert.equal(file.version, 5);
+  assert.equal(file.version, 1);
   assert.deepEqual(E.readProject(file).project.loads, p.loads);
   const t = E.exportTemplates([{ id: 'test', name: 'Test', load: p.loads[0] }]);
   assert.deepEqual(E.readTemplates(t)[0].load, p.loads[0]);
-  assert.throws(() => E.readProject({ ...file, version: 6 }));
+  assert.equal(t.version, 1);
+  assert.throws(() => E.readProject({ ...file, version: 2 }), { code: 'version' });
 });
