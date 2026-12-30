@@ -363,8 +363,12 @@ test('trial service ignores stale responses, caches by snapshot and falls back f
 
 test('failed worker and local trials settle once, print an omission notice and can be retried', () => {
   const vm = require('node:vm');
-  const context = vm.createContext({ LoadCalcReportTables: () => ({}) });
-  vm.runInContext(require('node:fs').readFileSync(require.resolve('../dist/report.js'), 'utf8'), context);
+  // A trial update redraws just the sensitivity section, without loading any page layouts.
+  const context = vm.createContext({});
+  for (const file of ['report-tables', 'report']) {
+    const filename = require.resolve('../dist/' + file + '.js');
+    vm.runInContext(require('node:fs').readFileSync(filename, 'utf8'), context, { filename });
+  }
   const jobs = [], notifications = [];
   const failure = new Error('Invalid trial');
   const trials = Trials.create(
@@ -377,7 +381,8 @@ test('failed worker and local trials settle once, print an omission notice and c
     },
   );
   const project = {}, result = { rows: Array(25) };
-  const report = context.LoadCalcReport({ project, result, view: 'report', trials }, { L: (en) => en }, {});
+  const ui = { L: (en) => en, distribution: {} };
+  const report = context.LoadCalcReport({ project, result, view: 'report', trials }, ui, {});
   assert.match(report.trialSection(), /trial-pending/);
   jobs[0].onerror({ preventDefault() {} });
   jobs[0].onmessage({ data: trialRows('late') });

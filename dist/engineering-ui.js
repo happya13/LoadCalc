@@ -103,8 +103,9 @@ globalThis.LoadCalcEngineering = function (ui) {
     };
     return messages[issue.key];
   }
-  function reviewBlock(p, r, table, compact, a = E.audit(p, r)) {
-    if (!r.rows.length) return '';
+  function reviewBlock(p, r, table, compact, a) {
+    if (ui.features?.analysis === false || !r.rows.length) return '';
+    a ??= E.audit(p, r);
     const status = {
       review: L('Review required', '需要复核'),
       partial: L('Incomplete evidence', '依据待补'),
@@ -380,7 +381,7 @@ globalThis.LoadCalcEngineering = function (ui) {
       );
     return { summary, details };
   }
-  function analysis(p, data, table) {
+  function analysis(p, data, table, show = {}) {
     const { result: r, rows, phase } = data;
     const { assigned, thdiCount, high: peakPhase, low } = phase;
     const m = r.phaseData,
@@ -405,7 +406,7 @@ globalThis.LoadCalcEngineering = function (ui) {
         ? `${peakPhase.name} ${num(peakPhase.amps)} A · ${low.name} ${num(low.amps)} A · ${L('Max deviation / mean', '电流幅值不平衡率')} <b>${num(m.imbalance)}%</b>${L('. Review phase allocation.', '，请复核单相回路分配。')}`
         : '';
     let body = '';
-    if (assigned || thdiCount) {
+    if (show.phases !== false && (assigned || thdiCount)) {
       body = table(
         [
           L('Phase', '相别'),
@@ -443,7 +444,7 @@ globalThis.LoadCalcEngineering = function (ui) {
     }
     const phaseTable = body;
     body = '';
-    const inputs = rows.filter((x) => x.load.phase || x.load.thdi !== undefined);
+    const inputs = show.phases === false ? [] : rows.filter((x) => x.load.phase || x.load.thdi !== undefined);
     if (inputs.length)
       body += table(
         [
@@ -463,7 +464,7 @@ globalThis.LoadCalcEngineering = function (ui) {
           num(x.s),
         ]),
       );
-    if (thdiCount)
+    if (show.phases !== false && thdiCount)
       body += line(
         L(
           'Assume sinusoidal voltage. True PF = displacement PF / √(1 + THDi²). Add harmonic RMS magnitudes within a phase as an upper estimate. Unknown THDi excluded. No harmonic neutral estimate or sequence-component analysis.',
@@ -472,7 +473,7 @@ globalThis.LoadCalcEngineering = function (ui) {
       );
     const phaseInputs = body;
     body = '';
-    const timed = r.steps.filter((s) => s.timed);
+    const timed = show.starting === false ? [] : r.steps.filter((s) => s.timed);
     if (timed.length) {
       body += table(
         [

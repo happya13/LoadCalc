@@ -4,7 +4,7 @@
   else root.LoadCalcSession = factory();
 })(globalThis, function () {
   'use strict';
-  function create({ store, initial, uid, locks, readDraft, onBackupError }) {
+  function create({ store, initial, uid, locks, readDraft, onBackupError, onBackupState, draftsEnabled = true }) {
     let base = initial,
       session = 0,
       edits = 0,
@@ -12,27 +12,37 @@
       dirty = false;
     let draftId = null,
       draftRevision = null,
+      backupState = 'idle',
       timer,
       warned = false;
+    function setBackupState(state) {
+      if (backupState === state) return;
+      backupState = state;
+      onBackupState?.(state);
+    }
     function changed() {
       dirty = true;
       edits++;
+      if (!draftsEnabled) return;
       clearTimeout(timer);
       timer = setTimeout(backup, 500);
+      setBackupState('pending');
     }
     function backup() {
       clearTimeout(timer);
-      if (!dirty) return true;
+      if (!draftsEnabled || !dirty) return true;
       try {
         const snapshot = readDraft();
         draftId ??= uid();
         draftRevision = store.draft(draftId, snapshot);
-        warned = false;
-        return true;
       } catch (error) {
-        if (!warned) warned = onBackupError(error);
+        setBackupState('failed');
+        if (!warned) warned = onBackupError?.(error);
         return false;
       }
+      warned = false;
+      setBackupState('saved');
+      return true;
     }
     // Call after the outgoing draft has been backed up and the target is available.
     function open(record = null) {
@@ -41,6 +51,7 @@
       saving = dirty = warned = false;
       draftId = draftRevision = null;
       base = record;
+      setBackupState('idle');
     }
     async function save(snapshot, asCopy = false) {
       if (saving) return { status: 'busy' };
@@ -68,6 +79,8 @@
           }
         }
         draftId = draftRevision = null;
+        warned = false;
+        setBackupState('idle');
         return { status: 'saved', record };
       } finally {
         if (isCurrent()) saving = false;
@@ -83,6 +96,9 @@
       },
       get dirty() {
         return dirty;
+      },
+      get backupState() {
+        return backupState;
       },
       get draftId() {
         return draftId;

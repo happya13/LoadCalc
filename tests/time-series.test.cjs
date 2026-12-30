@@ -141,6 +141,93 @@ test('explicit power bypasses quantity, efficiency, demand, charging and hierarc
   assert.deepEqual({ p, config }, unchanged);
 });
 
+test('cycle prefills distinguish project contribution from local demand without clipping PF or kW', () => {
+  const p = project({ kw: 12, efficiency: 100, demand: 100, pf: 0.96 });
+  p.network = E.network.empty();
+  p.network.nodes[0].kp = 50;
+  const basis = () => T.cycleReference(E.calculate(p).rows[0]);
+  const reference = basis();
+  assert.deepEqual(T.cyclePrefill(reference), { kw: 6, pf: 0.8637789 });
+  assert.deepEqual(T.cyclePrefill(reference, true), { kw: 12, pf: 0.96 });
+  const independent = input([profile('r0', [state(6, 10, 0.8637789)])], 3600, 900);
+  p.network.nodes[0].kp = 100;
+  near(T.simulate(p, independent).energyKwh, 6);
+  near(T.simulate(p, { ...independent, profiles: [] }).energyKwh, 12);
+
+  p.network.nodes[0].kp = 10;
+  p.loads[0].pf = 0.7;
+  assert.equal(T.cyclePrefill(basis()).pf, '');
+  assert.equal(T.cyclePrefill(basis(), true).pf, 0.7);
+  assert.equal(T.cyclePrefill({ ...reference, kw: T.limits.kw + 1 }).kw, '');
+  p.network.nodes[0].kp = 100;
+  p.loads[0].pf = 0.1;
+  assert.equal(T.cyclePrefill(basis()).pf, 0.1);
+});
+
+test('cycle review follows electrical effects, preserves measurements and forgets accepted changes', () => {
+  const p = E.defaults();
+  const ups = p.loads.at(-1);
+  const states = [state(25.26315789, 3600, 0.95), state(0)];
+  p.timeSeries = input([profile(ups.id, states, 2)], 86400, 900);
+  const original = structuredClone(p.timeSeries);
+  const review = T.createCycleReview();
+  const update = () => review.update(E.calculate(p).rows, p.timeSeries.profiles);
+  update();
+  const baseline = T.simulate(p, p.timeSeries);
+  ups.name = 'Renamed';
+  ups.step = 1;
+  p.loads[0].kw += 1;
+  update();
+  assert.equal(review.needsReview(), false);
+  p.loads[0].kw -= 1;
+  ups.rechargeKw = 10;
+  update();
+  assert.equal(review.needsReview(ups.id), true);
+  assert.equal(review.needsReview('l1'), false);
+  const { previous, current } = review.change(ups.id);
+  near(current.kw - previous.kw, 10);
+  near(T.simulate(p, p.timeSeries).energyKwh, baseline.energyKwh);
+  ups.rechargeKw = 0;
+  update();
+  assert.equal(review.needsReview(), false);
+  ups.demand = 60;
+  update();
+  review.keep(ups.id);
+  update();
+  assert.equal(review.needsReview(), false);
+  ups.pf = 0.84;
+  update();
+  assert.ok(review.change(ups.id).changed.includes('pf'));
+  assert.deepEqual(p.timeSeries, original);
+  review.clear();
+  update();
+  assert.equal(review.needsReview(), false);
+});
+
+test('review catches upstream changes on reactivation, and clears on profile edit or removal', () => {
+  const p = E.readProject(require('../dist/time-example.json')).project;
+  const review = T.createCycleReview();
+  const update = () => review.update(E.calculate(p).rows, p.timeSeries.profiles);
+  update();
+  p.network.active = 'maintenance';
+  p.network.nodes[0].kp = 50;
+  update();
+  assert.equal(review.needsReview('compressor'), false);
+  p.network.active = 'production';
+  update();
+  assert.ok(review.needsReview('compressor'));
+  assert.ok(review.needsReview('line'));
+  const indices = review.change('compressor').changed;
+  assert.deepEqual(indices, ['kw', 'pf']);
+  p.timeSeries.profiles.find((x) => x.id === 'compressor').states[0].kw = 25;
+  update();
+  assert.equal(review.needsReview('compressor'), false);
+  assert.ok(review.needsReview('line'));
+  p.timeSeries.profiles = [];
+  update();
+  assert.equal(review.needsReview(), false);
+});
+
 test('inactive loads, delayed profiles and empty projects never contribute phantom power', () => {
   const p = project({}, {});
   p.network = E.network.empty();
@@ -304,7 +391,8 @@ test('simulation only publishes valid worker results and settles once on failure
     setTimeout(fn) { timeout = fn; },
     clearTimeout() {},
   });
-  vm.runInContext(readFileSync(join(__dirname, '../dist/simulation-ui.js'), 'utf8'), context);
+  for (const file of ['simulation/csv-jobs.js', 'simulation/measurements-ui.js', 'simulation-ui.js'])
+    vm.runInContext(readFileSync(join(__dirname, '../dist', file), 'utf8'), context);
   const page = context.LoadCalcSimulation(
     { E, L: (en) => en, fmt: String, esc: String, btn: (label, action) => action },
     { state: () => ({ project: p, result: E.calculate(p) }) },
@@ -376,6 +464,124 @@ test('simulation only publishes valid worker results and settles once on failure
     assert.equal(attempts, before);
     assert.equal(draws.at(-1), simulation);
   }
+});
+
+test('meter jobs retain the last good import through failures, cancellation and delayed responses', async () => {
+  const nodes = new Map();
+  const $ = (id) => {
+    if (!nodes.has(id)) nodes.set(id, {});
+    return nodes.get(id);
+  };
+  const M = require('../dist/measurements.js');
+  const downloads = [], warnings = [];
+  let expire;
+  const context = vm.createContext({
+    AbortController,
+    LoadCalcMeasurements: M,
+    setTimeout(fn) { expire = fn; },
+    clearTimeout() {},
+  });
+  for (const file of ['meter-jobs.js', 'simulation/csv-jobs.js', 'simulation/measurements-ui.js'])
+    vm.runInContext(readFileSync(join(__dirname, '../dist', file), 'utf8'), context);
+  const ui = { L: (en) => en, fmt: String, esc: String, btn: (name) => name };
+  const p = project({ kw: 10 });
+  const config = input([]);
+  const settings = () => config;
+  const state = () => ({ project: p, result: E.calculate(p) });
+  const simulation = () => T.simulate(p, config);
+  const download = (value) => downloads.push(value);
+  const csv = context.LoadCalcSimulationCsv(ui, { $, download, simulation });
+  const meter = context.LoadCalcMeterPanel(ui, { state, download, toast: (s) => warnings.push(s) },
+    { $, csv, simulation, settings, draw() {}, quantity: String });
+  meter.checkContext('production', config);
+  meter.mount();
+  const button = $('[data-action="sim-export"]');
+  const error = $('#sim-file-error');
+  const upload = (name, text) => $('#sim-file').onchange({ target: { files: [{ name, text }] } });
+  const reading = (kw) => 'start_s,kw\n0,' + kw;
+  const measured = () => meter.comparison.rows[0].measuredKw;
+  await upload('baseline', async () => reading(17));
+  await upload('invalid', async () => reading(99) + '\n0,86');
+  assert.match(error.textContent, /Line 3/);
+  assert.equal(measured(), 17);
+  assert.equal(button.disabled, false);
+
+  // File.text() can resolve even after abort. Only the current request can publish.
+  for (const outcome of ['cancel', 'timeout', 'superseded']) {
+    let release;
+    const pending = upload('old', () => new Promise((done) => { release = done; }));
+    assert.equal(button.disabled, true);
+    const oldTimer = expire;
+    if (outcome === 'cancel') csv.cancel();
+    if (outcome === 'timeout') expire();
+    if (outcome === 'superseded') await upload('latest', async () => reading(23));
+    release(reading(99));
+    await pending;
+    oldTimer();
+    assert.equal(measured(), outcome === 'superseded' ? 23 : 17);
+    assert.equal(button.disabled, false);
+    assert.equal($('#sim-progress').hidden, true);
+    if (outcome === 'timeout') assert.match(error.textContent, /timed out/);
+  }
+
+  // A changed simulation recalculates the comparison. A changed mode discards the source.
+  p.loads[0].kw = 14;
+  meter.invalidate();
+  await meter.mount();
+  assert.equal(measured(), 23);
+  near(meter.comparison.rows[0].predictedKw, 14);
+  await csv.exportCurve(meter.comparison);
+  const firstWindow = downloads[0].split('\r\n')[1].split(',').map(Number);
+  near(firstWindow[2], 14);
+  near(firstWindow[5], 23);
+  let release;
+  const pending = upload('late', () => new Promise((done) => { release = done; }));
+  meter.checkContext('maintenance', config);
+  release(reading(79));
+  await pending;
+  assert.equal(warnings.length, 1);
+  assert.equal(meter.hasReadings, false);
+  assert.equal(meter.comparison, null);
+});
+
+test('curve export works without the meter panel and ignores cancelled or stale worker replies', async () => {
+  const jobs = [], downloads = [];
+  const context = vm.createContext({
+    AbortController, setTimeout, clearTimeout,
+    LoadCalcMeterJobs: {
+      run(input, signal) {
+        return new Promise((resolve, reject) => jobs.push({ input, signal, resolve, reject }));
+      },
+    },
+  });
+  vm.runInContext(readFileSync(join(__dirname, '../dist/simulation/csv-jobs.js'), 'utf8'), context);
+  const nodes = new Map();
+  const $ = (id) => {
+    if (!nodes.has(id)) nodes.set(id, {});
+    return nodes.get(id);
+  };
+  const csv = context.LoadCalcSimulationCsv({ L: (en) => en }, {
+    $, simulation: () => ({ bins: [] }), download: (text) => downloads.push(text),
+  });
+  const first = csv.exportCurve();
+  csv.cancel();
+  assert.ok(jobs[0].signal.aborted);
+  const second = csv.exportCurve();
+  jobs[0].resolve('cancelled');
+  await first;
+  assert.equal($('#sim-progress').hidden, false);
+  jobs[1].reject(new Error('failed'));
+  await second;
+  assert.equal($('#sim-file-error').hidden, false);
+  const stale = csv.exportCurve();
+  csv.stop();
+  jobs[2].resolve('stale');
+  await stale;
+  const last = csv.exportCurve();
+  jobs[3].resolve('current');
+  await last;
+  assert.deepEqual(downloads, ['current']);
+  assert.equal($('#sim-file-error').hidden, true);
 });
 
 test('validation is strict, strips unrecognized fields and resists sparse input', () => {

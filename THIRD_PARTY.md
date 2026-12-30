@@ -10,7 +10,7 @@ LoadCalc distributes its own code under MIT. Keep these source acknowledgements 
 
 ## Other materials and development tools
 
-The overview image uses the built-in demo in an isolated Chromium profile. The stylesheet requests Barlow Condensed, Inter and Noto Sans SC from Google Fonts. This source release contains no font files. Review the applicable font licenses before adding local font files.
+The overview image uses the built-in demo in an isolated Chromium profile. The app uses locally available fonts. This source release contains no font files. Review the applicable font licenses before bundling fonts.
 
 Playwright (Apache-2.0), PyMuPDF (AGPL-3.0 or commercial terms), pyee (MIT), greenlet (MIT and PSF-2.0) and typing-extensions (PSF-2.0) are separate tools for browser and PDF tests. The app does not import them. No Python wheels, Chromium binaries or npm packages ship here. Review the applicable terms before redistributing a test environment, particularly one containing PyMuPDF.
 

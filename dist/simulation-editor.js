@@ -1,5 +1,5 @@
 'use strict';
-globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings, hasReadings) {
+globalThis.LoadCalcProfileEditor = function ({ L, esc, btn, fmt }, actions, settings, hasReadings, reviewNote) {
   const { modal, state, edit, commit } = actions;
   const TS = LoadCalcTimeSeries;
   const action = (label, key, icon, attrs = '') => btn(label, 'sim-' + key, icon, 'small', attrs);
@@ -7,9 +7,25 @@ globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings,
     return `<label>${label}<input required type="number" name="${name}" value="${esc(value)}"
       min="${min}" max="${max}" step="${step}"></label>`;
   }
-  function stateRow(s, i, count) {
+  const reference = (id) => TS.cycleReference(state().result.rows.find((row) => row.load.id === id));
+  const canPrefill = ({ kw, pf }) => kw !== '' && pf !== '';
+  function sourceNote(id, basis) {
+    const initial = !settings().profiles.some((p) => p.id === id);
+    const display = (p, factor) => `${fmt(p, 6)} kW · PF ${fmt(factor, 6)}`;
+    return `<div class="sim-basis">
+      <div><b>${L('Steady contribution after Kp and Kq', '稳态贡献（计入 Kp、Kq）')}</b> ${display(basis.kw, basis.pf)}</div>
+      <div><b>${L('Local demand before Kp and Kq', '本地需求（未乘 Kp、Kq）')}</b> ${display(basis.localKw, basis.localPf)}</div>
+      ${initial ? L('The initial state is prefilled from the steady contribution.', '首个状态初始按稳态贡献预填。') : ''}
+      ${!canPrefill(TS.cyclePrefill(basis)) ? `<div class="sim-warning">${L('The steady contribution is outside the cycle limits. Verify the total input and displacement PF before applying.',
+        '稳态贡献超出周期允许范围。应用前请核对总输入功率和位移 PF。')}</div>` : ''}
+      </div>`;
+  }
+  function stateRow(s, i, count, basis) {
     const at = `data-index="${i}"`;
     const pos = `${i + 1} / ${count}`;
+    const steady = TS.cyclePrefill(basis);
+    const local = TS.cyclePrefill(basis, true);
+    const offerLocal = canPrefill(local) && (local.kw !== steady.kw || local.pf !== steady.pf);
     return `<fieldset class="sim-state"><legend>${L('State', '运行状态')} ${pos}</legend>
       <div class="sim-state-fields">
       <label>${L('Name', '名称')}<input name="name" value="${esc(s.name)}" required maxlength="60"></label>
@@ -17,6 +33,8 @@ globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings,
       ${numeric(L('Total kW', '总输入 kW'), 'kw', s.kw, 0, TS.limits.kw, 'any')}
       ${numeric(L('Disp. PF', '位移 PF'), 'pf', s.pf, 0.1, 1, 'any')}
       </div><div class="actions">
+      ${canPrefill(steady) ? action(L('Use steady contribution', '按稳态贡献重置'), 'steady', '', at) : ''}
+      ${offerLocal ? action(L('Use local demand', '按本地需求重置'), 'local', '', at) : ''}
       ${i ? action(L('Up', '上移'), 'up', 'up', at) : ''}
       ${i < count - 1 ? action(L('Down', '下移'), 'down', 'down', at) : ''}
       ${count > 1 ? action(L('Remove', '删除'), 'drop', 'trash', at) : ''}
@@ -34,10 +52,14 @@ globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings,
         </div>
         ${hasReadings() ? `<p>${L('Changing the period clears meter readings.', '更改时段会清除实测读数。')}</p>` : ''}`;
     } else if (kind === 'profile') {
+      const basis = reference(id);
       title = L('Operating cycle', '编辑周期') + ' · ' + esc(load.name);
-      body = `${numeric(L('Start offset (s)', '首次投入时间（秒）'), 'offset', draft.offset, 0, TS.limits.seconds)}
-        <p>${L('Cycle shared across modes. Enter total AC input including recharge. Use 0 kW for off.', '各工况共用此周期。填写整行交流输入功率（含回充），停机填 0 kW。')}</p>
-        ${states.map((s, i) => stateRow(s, i, states.length)).join('')}
+      body = `${reviewNote(id)}${sourceNote(id, basis)}
+        <p>${L('Each state uses total AC input for the row including recharge. Use 0 kW for off. Saved kW and PF stay independent across modes. Quantity, efficiency and demand or distribution factors are not applied again.',
+          '每个状态填整行交流输入（含回充），停机填 0 kW。保存后，各工况共用独立的 kW 和位移 PF，不再折算台数、效率、负载系数或配电系数。')}</p>
+        ${numeric(L('Start offset (s)', '首次投入时间（秒）'), 'offset', draft.offset, 0, TS.limits.seconds)}
+        <small>${L('Reset affects only this state’s kW and PF. Check measured values before applying.', '重置仅替换所选状态的 kW 和位移 PF。应用前请核对实测值。')}</small>
+        ${states.map((s, i) => stateRow(s, i, states.length, basis)).join('')}
         ${states.length < TS.limits.states ? action(L('Add state', '新增状态'), 'add', 'plus') : ''}`;
     } else {
       title =
@@ -98,9 +120,7 @@ globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings,
     if (action === 'sim-edit') {
       const found = config.profiles.find((p) => p.id === id);
       if (found) return edit({ kind: 'profile', ...found });
-      const row = state().result.rows.find((r) => r.load.id === id);
-      const kw = Math.min(TS.limits.kw, +row.p.toPrecision(10));
-      const pf = row.p ? Math.max(0.1, +(row.p / Math.hypot(row.p, row.q)).toPrecision(8)) : 1;
+      const { kw, pf } = TS.cyclePrefill(reference(id));
       return edit({
         kind: 'profile',
         id,
@@ -111,7 +131,11 @@ globalThis.LoadCalcProfileEditor = function ({ L, esc, btn }, actions, settings,
     const draft = read(),
       states = draft.states;
     let i = Number(index);
-    if (action === 'sim-add') {
+    if (action === 'sim-steady' || action === 'sim-local') {
+      const values = TS.cyclePrefill(reference(draft.id), action === 'sim-local');
+      if (!canPrefill(values)) return;
+      Object.assign(states[i], values);
+    } else if (action === 'sim-add') {
       i = states.length;
       states.push({ name: L('Off', '停机'), seconds: 900, kw: 0, pf: 1 });
     } else if (action === 'sim-drop') states.splice(i, 1);

@@ -1,6 +1,6 @@
 'use strict';
 // Screen components use one immutable render snapshot. Only the controller handles events.
-globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, templates, query }, ui) {
+globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, templates, query, simulation }, ui) {
   const {
     E,
     L,
@@ -17,6 +17,8 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
     startName,
     dutyOptions,
   } = ui;
+  const { distribution = true, sequencing = true, analysis = true,
+    templates: showTemplates = true, simulation: showProfiles = true } = ui.features ?? {};
   function inputSummary(r) {
     const items = [];
     if (r.units || !r.rows.length)
@@ -106,37 +108,44 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
   }
   function summary() {
     const r = result;
+    const peakStep = sequencing && r.peak ? `${L('Step', '步骤')} ${r.peak.step} · ` : '';
     return `<aside class="right-column"><section class="card summary-card"><div class="summary">
     <div class="eyebrow">${L('POWER PROFILE', '负载概览')}</div><h2>${L('Running active power', '运行有功功率')}</h2>
-    <div class="big-number">${fmt(r.runP)}<small>kW</small></div>
+    <div class="big-number">${fmt(r.runP, 2)}<small>kW</small></div>
     <div class="summary-grid">
         <div>
-        <label>${L('Apparent power', '视在功率')}</label><strong>${fmt(r.runS)} kVA</strong></div>
+        <label>${L('Apparent power', '视在功率')}</label><strong>${fmt(r.runS, 2)} kVA</strong></div>
         <div>
         <label>${L('Power factor', '综合功率因数')}</label><strong>${r.runS ? fmt(r.pf, 3) : '—'}</strong></div></div>
     <div class="summary-list">${[
       ...inputSummary(r),
-      [L('Reactive power', '运行无功功率'), fmt(r.runQ) + ' kvar'],
-      [L('Maximum line current', '最大运行线电流'), fmt(r.runA) + ' A'],
+      [L('Reactive power', '运行无功功率'), fmt(r.runQ, 2) + ' kvar'],
+      [L('Maximum line current', '最大运行线电流'), fmt(r.runA, 2) + ' A'],
       [L('Count', '负载规模'), countSummary(r)],
-      [L('Active steps', '有效启动步骤'), r.steps.length],
+      ...(sequencing ? [[L('Active steps', '有效启动步骤'), r.steps.length]] : []),
     ]
       .map(([t, v]) => `<div><span>${t}</span><b>${v}</b></div>`)
       .join('')}</div></div>
-    <div class="peak-box">${L('Starting peak', '启动期间峰值')}<strong>${r.peak ? fmt(r.peakS) + ' kVA' : '—'}</strong>${r.peak ? `${L('Step', '步骤')} ${r.peak.step} · ${fmt(r.peak.transientA)} A` : project.loads.length ? L('No active loads', '本工况无投入负载') : L('Add your first load', '请先添加负载')}</div>
+    <div class="peak-box">${L('Starting peak', '启动期间峰值')}<strong>${r.peak ? fmt(r.peakS, 2) + ' kVA' : '—'}</strong>${r.peak ? `${peakStep}${fmt(r.peak.transientA, 2)} A` : project.loads.length ? L('No active loads', '本工况无投入负载') : L('Add your first load', '请先添加负载')}</div>
   </section></aside>`;
+  }
+  function planningValue(value) {
+    const { min, max } = E.fields.targetLoad;
+    const target = Number(value);
+    if (!(target >= min && target <= max)) return L('Enter ', '请输入 ') + min + '–' + max + '%';
+    return L('Planning reference ', '稳态规划参考 ') + fmt(result.runP / (target / 100), 2) + ' kW';
   }
   function projectPage() {
     const p = conditionDraft || project;
     return `<div class="workspace"><form id="conditions-form" novalidate><section class="card">
-    <div class="card-head"><h2>${L('Project & supply', '项目与供电')}</h2></div>
+    <div class="card-head"><h2>${L('Supply settings', '供电参数')}</h2></div>
     <div class="card-body form-grid">${textInput('name', p.name, label('projectName'))}${textInput('code', p.code, L('Project reference', '项目编号'), false, false)}
     ${select('duty', p.duty, dutyOptions())}${select('phases', p.phases, [
       [3, L('Three-phase · line-to-line', '三相（填线电压）')],
       [1, L('Single-phase · supply voltage', '单相（填供电电压）')],
     ])}
     ${input('voltage', p.voltage)}${input('frequency', p.frequency)}
-    ${input('targetLoad', p.targetLoad, L('100% leaves no reserve.', '100% 不预留容量'))}
+    ${input('targetLoad', p.targetLoad, `<span id="planning-value" aria-live="polite">${planningValue(p.targetLoad)}</span>`)}
     ${input('voltageDip', p.voltageDip ?? '', L('Optional limit only. Dip is not simulated.', '可选，仅记录限值，不模拟骤降'), false)}
     </div></section>
     <section class="card gap-top"><div class="card-head"><h2>${L('Site records', '现场记录')}</h2><span class="card-sub">${L('No automatic derating', '不自动降额')}</span></div>
@@ -146,37 +155,59 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
   }
   function scheduleContents(snapshot = ui.distribution.index()) {
     const { items, nodes, selected } = snapshot;
+    const branches = distribution && nodes.size > 1;
     const term = query.trim().toLowerCase();
     const visible = items.filter(({ load: l, node }) =>
-      [l.name, l.itemCode, l.zone, ...node.path].some((v) => v?.toLowerCase().includes(term)),
+      [l.name, l.itemCode, l.zone, ...(distribution ? node.path : [])].some((v) => v?.toLowerCase().includes(term)),
     );
     const total = visible.reduce((sum, x) => sum + (x.row?.p ?? 0), 0);
     const ownerName = (g) => (g.parent ? g.path.slice(1).join(' / ') : L('Project root', '项目直属'));
+    const independent = new Set(showProfiles ? project.timeSeries?.profiles.map((profile) => profile.id) : []);
+    function cycleMark(id) {
+      if (!independent.size) return '';
+      const review = simulation.needsReview(id);
+      const text = review ? L('Review cycle', '独立周期待复核')
+        : independent.has(id) ? L('Independent cycle', '独立周期') : L('Steady', '跟随稳态');
+      return `<small class="cycle-mark ${review ? 'review' : ''}">${text}</small>`;
+    }
     function row({ load: l, row: r, node: g }) {
       const id = esc(l.id);
       const control = (symbol, a, t) =>
         btn(icon(symbol), a, '', 'icon-btn', `data-id="${id}" title="${t}" aria-label="${t} ${esc(l.name)}"`);
-      const path = nodes.size > 1
+      const path = branches
         ? `<button type="button" class="schedule-path" data-action="locate-node" data-id="${esc(g.id)}" title="${L('Locate in distribution tree', '在配电树中定位')}">${esc(ownerName(g))} ↗</button>`
         : '';
+      const reason = ui.distribution.readOnlyReason(l);
+      const name = `<strong>${esc(l.name)}${l.phase ? ' · ' + l.phase : ''}</strong>`;
+      const entry = reason ? name : `<button type="button" data-action="open-entry" data-id="${id}">${name}</button>`;
+      const actions = reason ? `<small class="readonly-note">${reason}</small>` : [
+        branches ? btn(L('Move', '移至'), 'net-move', '', 'small', `data-id="${id}" aria-label="${L('Move', '移动')} ${esc(l.name)}"`) : '',
+        control('edit', 'edit-load', L('Edit', '编辑')),
+        showTemplates ? control('save', 'template-from-load', L('Save as template', '另存为模板')) : '',
+        control('trash', 'delete-load', L('Delete', '删除')),
+      ].join('');
+      const step = sequencing ? `<small>${r ? `${L('Step', '步骤')} ${l.step}` : '—'}</small>` : '';
       return `<tr data-entry="${id}" class="${r ? '' : 'schedule-off'}">
-        <td class="schedule-name"><button type="button" data-action="open-entry" data-id="${id}"><strong>${esc(l.name)}${l.phase ? ' · ' + l.phase : ''}</strong></button>
+        <td class="schedule-name">${entry}
         <small>${l.itemCode ? esc(l.itemCode) + ' · ' : ''}${methodName(l)}${!E.methods[E.methodOf(l)].equipment ? '' : ' · ' + esc(typeName(l))}</small>${path}</td>
         <td class="schedule-input">${loadBasis(l)}<small>${l.motorPoint ? operatingPoint(l, r?.operatingPoint) : 'PF ' + fmt(l.pf, 3)}</small></td>
-        <td class="schedule-contribution">${ui.distribution.power(r, g)}${motorPower(r?.operatingPoint)}</td>
-        <td class="schedule-start">${esc(startName(l))}<small>${r ? `${L('Step', '步骤')} ${l.step}` : '—'}</small></td>
-        <td class="schedule-actions"><div class="row-actions">${nodes.size > 1 ? btn(L('Move', '移至'), 'net-move', '', 'small', `data-id="${id}" aria-label="${L('Move', '移动')} ${esc(l.name)}"`) : ''}${control('edit', 'edit-load', L('Edit', '编辑'))}${control('save', 'template-from-load', L('Save as template', '另存为模板'))}${control('trash', 'delete-load', L('Delete', '删除'))}</div></td></tr>`;
+        <td class="schedule-contribution">${ui.distribution.power(r, g)}${motorPower(r?.operatingPoint)}${cycleMark(l.id)}</td>
+        <td class="schedule-start">${esc(startName(l))}${step}</td>
+        <td class="schedule-actions"><div class="row-actions">${actions}</div></td></tr>`;
     }
     const empty = term
-      ? L('No matches in this branch.', '当前范围无匹配负载。')
+      ? (distribution ? L('No matches in this branch.', '当前范围无匹配负载。') : L('No matching loads.', '无匹配负载。'))
       : L('No loads yet.', '暂无负载');
-    return `<table class="schedule-table"><thead><tr><th>${nodes.size > 1 ? L('Load / node', '负载 / 所属节点') : L('Load', '负载')}</th><th>${L('Inputs', '计算参数')}</th><th>${L('Project kW', '项目贡献')}</th><th>${L('Starting', '启动方式')}</th><th>${L('Actions', '操作')}</th></tr></thead>
+    return `<table class="schedule-table"><thead><tr><th>${branches ? L('Load / node', '负载 / 所属节点') : L('Load', '负载')}</th><th>${L('Inputs', '计算参数')}</th><th>${L('Project kW', '项目贡献')}</th><th>${L('Starting', '启动方式')}</th><th>${L('Actions', '操作')}</th></tr></thead>
         <tbody id="load-rows">${visible.map(row).join('') || `<tr><td colspan="5" class="empty">${empty}${term ? btn(L('Clear search', '清除搜索'), 'clear-search', '', 'small') : ''}</td></tr>`}</tbody></table>
         <div class="table-footer" aria-live="polite"><span>${visible.length} / ${items.length} ${L('entries', '项负载')} · ${visible.filter((x) => x.row).length} ${L('active', '项投入')}</span><span>${term ? L('Matching contribution', '搜索结果贡献') : selected.parent ? L('Branch contribution', '本分支项目贡献') : L('Total running load', '总运行负载')} <strong>${fmt(total, 2)} kW</strong></span></div>`;
   }
   function linkedSchedule() {
     const snapshot = ui.distribution.index(),
       g = snapshot.selected;
+    const search = distribution
+      ? L('Search loads, IDs or nodes', '搜索负载、编号或节点')
+      : L('Search loads or IDs', '搜索负载或编号');
     const title = g.parent
       ? `<span class="scope-ancestors">${g.path.length > 2 ? esc(g.path.slice(1, -1).join(' / ')) + ' / ' : ''}</span>${esc(g.name)}`
       : '';
@@ -188,18 +219,19 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
         ${g.parent ? `<div class="card-head"><div><h2>${title}</h2>
         <p class="card-sub">${sub}</p></div>${btn(L('Show all', '查看全部'), 'scope-loads', '', 'small', 'data-id="root"')}</div>` : ''}
         <div class="toolbar">
-        <input type="search" id="load-search" value="${esc(query)}" placeholder="${L('Search loads, IDs or nodes', '搜索负载、编号或节点')}" aria-label="${L('Search loads', '搜索负载')}">${btn(L('Load templates', '负载模板'), 'templates', 'grid')}${btn(L('Add load', '添加负载'), 'add-load', 'plus', 'primary')}</div>
+        <input type="search" id="load-search" value="${esc(query)}" placeholder="${search}" aria-label="${L('Search loads', '搜索负载')}">${showTemplates ? btn(L('Load templates', '负载模板'), 'templates', 'grid') : ''}${btn(L('Add load', '添加负载'), 'add-load', 'plus', 'primary')}</div>
         <div id="schedule-content">${scheduleContents(snapshot)}</div>
       </section>`;
   }
   function loadsPage() {
+    const review = analysis ? ui.engineering.reviewBlock(project, result, null, true) : '';
+    const profile = sequencing ? `<div class="card-head">
+        <h2>${L('Project starting profile', '全项目启动负载曲线')}</h2>
+        <div class="chart-header"><span><i class="legend-dot dark"></i>${L('Running', '运行')}</span><span><i class="legend-dot"></i>${L('Starting', '启动')}</span></div></div>${chart()}` : '';
+    const details = review + profile;
     return `<div class="stack">
       <div class="linked-schedule">${linkedSchedule()}</div>
-      <div class="workspace"><div class="stack">
-      <section class="card">${ui.engineering.reviewBlock(project, result, null, true)}
-        <div class="card-head">
-        <h2>${L('Project starting profile', '全项目启动负载曲线')}</h2>
-        <div class="chart-header"><span><i class="legend-dot dark"></i>${L('Running', '运行')}</span><span><i class="legend-dot"></i>${L('Starting', '启动')}</span></div></div>${chart()}</section></div>${summary()}</div>
+      ${details ? `<div class="workspace"><div class="stack"><section class="card">${details}</section></div>${summary()}</div>` : summary()}
     </div>`;
   }
 
@@ -261,6 +293,7 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
     </section>`;
   }
   function sequencePage() {
+    if (!sequencing) return '';
     const slots = E.sequenceSteps(project);
     if (!slots.length)
       return `<div class="workspace"><section class="card empty">${L('No active loads in this mode.', '当前工况无负载投入。')}</section>${summary()}</div>`;
@@ -284,27 +317,50 @@ globalThis.LoadCalcWorkspace = function ({ project, conditionDraft, result, temp
       </div></section></div>${summary()}</div>`;
   }
   function templateCards() {
+    if (!showTemplates) return '';
     return templates.length
       ? templates
-          .map(
-            (t) =>
-              `<article class="template-card">
+          .map((t) => {
+            const reason = ui.distribution.readOnlyReason(t.load, true);
+            const id = `data-id="${esc(t.id)}"`;
+            const actions = reason ? `<p class="readonly-note">${reason}</p>` : [
+              btn(L('Use template', '使用模板'), 'use-template', 'plus', 'primary small', id),
+              btn(L('Edit', '编辑'), 'edit-template', 'edit', 'small', id),
+              btn(icon('trash'), 'delete-template', '', 'icon-btn', `${id} aria-label="${L('Delete template', '删除模板')} ${esc(t.name)}"`),
+            ].join('');
+            return `<article class="template-card">
         <div class="template-symbol">${icon('grid')}</div><span class="draft">${L('MY TEMPLATE', '自定义模板')}</span>
         <h3>${esc(t.name)}</h3><p>${methodName(t.load)} · ${loadBasis(t.load)}</p><p>${esc(startName(t.load))} · ${t.load.motorPoint ? operatingPoint(t.load) : 'PF ' + t.load.pf}</p>
-        <div class="actions">${btn(L('Use template', '使用模板'), 'use-template', 'plus', 'primary small', `data-id="${esc(t.id)}"`)}${btn(L('Edit', '编辑'), 'edit-template', 'edit', 'small', `data-id="${esc(t.id)}"`)}${btn(icon('trash'), 'delete-template', '', 'icon-btn', `data-id="${esc(t.id)}" aria-label="${L('Delete template', '删除模板')} ${esc(t.name)}"`)}</div></article>`,
-          )
+        <div class="actions">${actions}</div></article>`;
+          })
           .join('')
       : `<div class="empty full">${L('No saved templates yet.', '暂无自定义模板')}</div>`;
   }
+  function quickTemplates() {
+    if (!showTemplates) return '';
+    const { equipment = E.equipmentDefaults, motorStart = 'direct' } = ui.config?.defaults ?? {};
+    const startMethod = motorStart === 'direct' ? L('Direct', '直接启动') : L(...ui.starts[motorStart]);
+    const cards = ['lighting', 'motor', 'ups', 'general'].map((type) => {
+      const { kw, pf } = equipment[type];
+      const start = type === 'motor' ? ' · ' + startMethod + ' ×' + E.starts[motorStart].factor : '';
+      return `<button class="template-option" type="button" data-action="builtin-template" data-type="${type}">
+        ${icon('grid')}<div><strong>${L(...ui.types[type])}</strong><small>${kw} kW · PF ${pf}${start}</small></div>${icon('plus')}</button>`;
+    });
+    return `<h3 class="section-label gap-top">${L('Quick start', '快速开始')}</h3><div class="template-grid">${cards.join('')}</div>`;
+  }
   function templatesPage() {
-    return `<div class="stack"><section class="card"><div class="card-head"><div><h2>${L('Load templates', '负载模板')}</h2></div><div class="template-tools">
+    if (!showTemplates) return '';
+    return `<div class="stack"><section class="card"><div class="card-head"><div><h2>${L('My templates', '我的模板')}</h2></div><div class="template-tools">
           ${btn(L('Import templates', '导入模板'), 'import-templates', 'folder')}
           ${btn(L('Export templates', '导出模板'), 'export-templates', 'download')}
-          ${btn(L('Create template', '创建模板'), 'create-template', 'plus', 'primary')}</div></div><div class="template-cards">${templateCards()}</div></section></div>`;
+          ${btn(L('Create template', '创建模板'), 'create-template', 'plus', 'primary')}</div></div><div class="template-cards">${templateCards()}</div></section>
+          <section class="card template-quick">${quickTemplates()}</section></div>`;
   }
 
   return {
     projectPage,
+    planningValue,
+    quickTemplates,
     loadsPage,
     linkedSchedule,
     scheduleContents,

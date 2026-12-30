@@ -265,6 +265,14 @@
   align-items: start;
   gap: 18px;
 }
+.linked-schedule > .schedule-card:only-child {
+  grid-column: 1/-1;
+}
+.schedule-actions .readonly-note {
+  white-space: normal;
+  line-height: 1.45;
+  color: #526a7c;
+}
 .scope-panel,
 .schedule-card {
   min-width: 0;

@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const E = require('../dist/engine.js');
+const Store = require('../dist/project-store.js');
+const Sessions = require('../dist/project-session.js');
+const edition = require('../dist/edition.js');
 
 const mib = 1024 * 1024;
 const source = readFileSync(require.resolve('../dist/project-files.js'), 'utf8');
@@ -18,6 +21,74 @@ function files(confirm) {
   vm.runInContext(source, context);
   return { ...context.LoadCalcFiles(E, (en) => en, confirm), downloads };
 }
+
+function projectStore() {
+  const records = new Map();
+  let sequence = 0;
+  const storage = {
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+    removeItem: (key) => records.delete(key),
+  };
+  return Store.create(storage, edition, () => String(++sequence));
+}
+
+test('project and backup filenames keep the selected name and remove invalid path characters', () => {
+  const { projectFileName } = files();
+  assert.equal(projectFileName(' 车间 A/B:泵站 '), '车间 A_B_泵站.json');
+  assert.equal(projectFileName('A\\B*?\n', true), 'A_B__-backup.json');
+  assert.equal(projectFileName('CON'), '_CON.json');
+  assert.equal(projectFileName('...'), 'loadcalc-project.json');
+  assert.equal(projectFileName('A'.repeat(69) + '🔋尾'), 'A'.repeat(69) + '🔋.json');
+});
+
+test('unchanged saves preserve revisions and history, while copies and stale saves remain separate', () => {
+  const store = projectStore();
+  const first = store.save({ ...E.defaults(), name: 'A' });
+  const second = store.save({ ...first.project, name: 'B' }, first);
+  for (let i = 0; i <= Store.historyLimit; i++) {
+    const again = store.save(structuredClone(second.project), second);
+    assert.equal(again.revision, second.revision);
+    assert.equal(again.time, second.time);
+    assert.deepEqual(again.history.map((v) => v.project.name), ['A']);
+  }
+  const copy = store.save(second.project);
+  assert.notEqual(copy.id, second.id);
+  assert.equal(store.select(second.id, first.revision), null);
+  assert.equal(store.active().id, copy.id);
+  assert.equal(store.select(second.id, second.revision).project.name, 'B');
+  const fork = store.save(first.project, first);
+  assert.equal(fork.fork, true);
+  assert.notEqual(fork.id, first.id);
+  assert.equal(store.get(first.id).project.name, 'B');
+});
+
+test('draft status follows current edits, handles failures and clears when saved or switched', async () => {
+  const store = projectStore();
+  const initial = store.save(E.defaults());
+  const transitions = [];
+  let draft = { ...initial.project, name: '' };
+  const session = Sessions.create({
+    store, initial, uid: () => 'draft', readDraft: () => draft,
+    onBackupState: (state) => transitions.push(state),
+  });
+  assert.equal(session.backupState, 'idle');
+  session.changed();
+  assert.equal(session.backup(), false);
+  assert.equal(session.backupState, 'failed');
+  draft = initial.project;
+  session.changed();
+  assert.equal(session.backup(), true);
+  assert.equal(session.backupState, 'saved');
+  assert.equal(session.dirty, true);
+  const { record } = await session.save(draft);
+  assert.equal(record.revision, initial.revision);
+  assert.equal(session.dirty, false);
+  assert.equal(session.draftId, null);
+  session.changed();
+  session.open();
+  assert.deepEqual(transitions, ['pending', 'failed', 'pending', 'saved', 'idle', 'pending', 'idle']);
+});
 
 function pumps(count) {
   const { dutySelection } = E.representativeDuty(

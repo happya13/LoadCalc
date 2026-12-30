@@ -2,6 +2,8 @@
 
 ## Data flow
 
+`dist/config/` holds deployment choices. `configuration.js` checks names, ranges, dependencies and extension contracts before the app opens a project. `feature-access.js` maps those choices to routes and commands. `engine-runtime.js` binds the same local method registry to the page, workers and Node adapters. The [customization guide](customization.md) covers the profiles and build command.
+
 ```text
 project-files → engine.normalize → network.prepare → electrical calculations
                        ↓                   ↓
@@ -12,7 +14,23 @@ project-files → engine.normalize → network.prepare → electrical calculatio
                           time-series → meter comparison → CSV
 ```
 
-The browser entry point is `dist/app.js`. It controls navigation, pending imports and confirmation. The engine accepts plain data. Keep DOM access in the UI modules. The time-series module takes the engine lazily so both modules can initialize in Node and in a browser. Check script order in `index.html`, the worker imports and the browser tests after changing a module dependency.
+The browser entry point is `dist/app.js`. It wires up the active modules and owns the current project. The engine accepts plain data. Keep DOM access in the UI modules. The time-series module takes the engine lazily so both modules can initialize in Node and in a browser. Check script order in `index.html`, the worker imports and the browser tests after changing a module dependency.
+
+| Task | Modules under `dist/` |
+| --- | --- |
+| Project, file and template actions | `app/projects.js`, `app/files.js`, `app/templates.js`. The pending operation lives in `app/dialogs.js` and is released on cancellation. |
+| Load edits and sequence changes | `app/loads.js`, `app/sequence.js`. Pure data transforms live in `engine/schedule.js`. |
+| Built-in strategies and examples | `engine/methods.js` and `engine/sample.js`. Put deployment-specific rules in `config/methods.js`. |
+| Input forms | `editor/equipment.js`, `editor/motor-point.js`, `editor/pump.js`, `editor/duty-picker.js` |
+| Reports | `report/basis.js` for formulas, `report/guide.js` for help and `report/print.js` for the printable document |
+| CSV and meter comparison | `simulation/csv-jobs.js` and `simulation/measurements-ui.js` |
+
+Use `data-feature` on the script or stylesheet in `index.html` to associate an optional asset with an existing feature switch. Add on-demand files such as Workers to `runtimeFiles` in `scripts/build-profile.cjs`. Preview the resulting build plan with `npm run check:profile -- lite`. Serve the generated directory to check that optional scripts can actually be absent.
+
+- `navigation.js` tracks the last analysis step and scroll position per editing session. History entries carry only a session number and a view name.
+- `conditions.js` keeps incomplete supply inputs separate from the project. Save, export and calculation validate those inputs. Opening help or the project library preserves them in memory.
+- `load-editor.js` owns the unapplied load draft. Verify type changes by comparing exported load data before and after switching back. The dialog uses the same error formatter as submission.
+- `time-series.js` compares electrical inputs for independent cycles within the current session. A comparison never changes an existing cycle. Check both preservation and explicit replacement of individual states.
 
 - Accept only LoadCalc v1 JSON for projects, template libraries, combined backups and engineering parameters. Test direct project objects and standard file exports. Reject unknown formats and missing or incorrect versions.
 - Require explicit `network.cases[].steps` for each operating mode. Use `[]` when all loads are off. Match active-mode steps across calculation, storage summaries, sensitivity, profiles and reports. Test an inactive row and a reordered mode.

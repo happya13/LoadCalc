@@ -1,5 +1,5 @@
 'use strict';
-globalThis.LoadCalcLabels = function ({ E, L, esc, edition }) {
+globalThis.LoadCalcLabels = function ({ E, L, esc, edition, stages = E.stages }) {
   const labels = {
     name: ['Load name', '负载名称'],
     projectName: ['Project name', '项目名称'],
@@ -123,7 +123,8 @@ globalThis.LoadCalcLabels = function ({ E, L, esc, edition }) {
     parent: ['Parent node', '上级节点'],
     network: ['Distribution structure', '配电结构'],
   };
-  const wordmark = () => `<strong class="loadcalc-name">${esc(edition.name)}</strong>`;
+  const logo = edition.logo ? `<img src="${esc(edition.logo)}" alt="">` : '';
+  const wordmark = () => `<strong class="loadcalc-name">${logo}${esc(edition.name)}</strong>`;
   const label = (k) => (labels[k] ? L(...labels[k]) : k);
   const methods = {
     demand: ['Demand factor', '需要系数法'],
@@ -243,13 +244,13 @@ globalThis.LoadCalcLabels = function ({ E, L, esc, edition }) {
   }
   const steps = () => {
     const titles = {
-      project: L('Project & site', '项目与工况'),
+      project: L('Project & supply', '项目与供电'),
       loads: L('Load schedule', '负载清单'),
       sequence: L('Starting sequence', '启动顺序'),
       results: L('Load analysis', '负载分析'),
       report: L('Load report', '负载报告'),
     };
-    return E.stages.map((id) => [id, titles[id]]);
+    return stages.map((id) => [id, titles[id]]);
   };
   const factorWarning = () =>
     L('Ku × Kmax exceeds 1. Check the coefficients.', 'Ku × Kmax 大于 1，请核对系数。');

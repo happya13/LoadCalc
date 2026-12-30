@@ -63,6 +63,11 @@
         }
         job.onmessage = ({ data }) => {
           if (worker !== job) return;
+          if (data?.error?.code === 'methodConfig') {
+            stop();
+            error = data.error;
+            return ready(error);
+          }
           if (!validTrials(data)) return fallback();
           stop();
           values = data;

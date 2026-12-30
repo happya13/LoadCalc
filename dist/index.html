@@ -13,10 +13,13 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="brand.css" />
     <link rel="stylesheet" href="analysis.css" />
-    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="library.css" data-feature="projects" />
     <link rel="stylesheet" href="network.css" />
-    <link rel="stylesheet" href="simulation.css" />
-    <link rel="stylesheet" href="print.css" media="print" />
+    <link rel="stylesheet" href="simulation.css" data-feature="simulation" />
+    <link rel="stylesheet" href="workbench.css" media="screen" />
+    <link rel="stylesheet" href="load-editor.css" media="screen" />
+    <link rel="stylesheet" href="print.css" data-feature="reporting" media="print" />
+    <link rel="stylesheet" href="config/theme.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -24,36 +27,68 @@
     <dialog id="modal"></dialog>
     <input id="file-input" type="file" accept="application/json,.json" hidden />
     <script src="edition.js"></script>
+    <script src="config/app.js"></script>
+    <script src="config/profiles.js"></script>
+    <script src="config/features.js"></script>
+    <script src="config/workflow.js"></script>
+    <script src="config/defaults.js"></script>
+    <script src="config/report.js"></script>
+    <script src="config/plugins.js"></script>
+    <script src="configuration.js"></script>
+    <script src="feature-access.js"></script>
     <script src="network.js"></script>
     <script src="electrical.js"></script>
     <script src="review.js"></script>
     <script src="time-series.js"></script>
     <script src="motor-model.js"></script>
+    <script src="engine/sample.js"></script>
+    <script src="engine/methods.js"></script>
+    <script src="engine/schedule.js"></script>
     <script src="engine.js"></script>
-    <script src="measurements.js"></script>
-    <script src="meter-jobs.js"></script>
-    <script src="simulation-chart.js"></script>
-    <script src="simulation-editor.js"></script>
-    <script src="simulation-ui.js"></script>
+    <script src="config/methods.js"></script>
+    <script src="engine-runtime.js"></script>
+    <script src="measurements.js" data-feature="simulation"></script>
+    <script src="meter-jobs.js" data-feature="simulation"></script>
+    <script src="simulation-chart.js" data-feature="simulation"></script>
+    <script src="simulation-editor.js" data-feature="simulation"></script>
+    <script src="simulation/csv-jobs.js" data-feature="simulation"></script>
+    <script src="simulation/measurements-ui.js" data-feature="measurements"></script>
+    <script src="simulation-ui.js" data-feature="simulation"></script>
     <script src="project-store.js"></script>
     <script src="project-session.js"></script>
     <script src="devices.js"></script>
-    <script src="library.js"></script>
+    <script src="library.js" data-feature="projects"></script>
     <script src="labels.js"></script>
     <script src="motor-labels.js"></script>
     <script src="workspace.js"></script>
     <script src="workbench.js"></script>
+    <script src="navigation.js"></script>
+    <script src="conditions.js"></script>
     <script src="engineering-ui.js"></script>
     <script src="report-data.js"></script>
     <script src="trial-service.js"></script>
     <script src="report-tables.js"></script>
+    <script src="report/basis.js"></script>
+    <script src="report/guide.js" data-feature="guide"></script>
+    <script src="report/print.js" data-feature="reporting"></script>
     <script src="report.js"></script>
+    <script src="editor/duty-picker.js" data-feature="motorCalculation"></script>
+    <script src="editor/pump.js" data-feature="motorCalculation"></script>
+    <script src="editor/motor-point.js" data-feature="motorCalculation"></script>
+    <script src="editor/equipment.js"></script>
     <script src="load-editor.js"></script>
-    <script src="sequence-drag.js"></script>
-    <script src="network-forms.js"></script>
+    <script src="sequence-drag.js" data-feature="sequencing"></script>
+    <script src="network-forms.js" data-feature="distribution"></script>
     <script src="network-ui.js"></script>
     <script src="form-controls.js"></script>
     <script src="project-files.js"></script>
+    <script src="app/messages.js"></script>
+    <script src="app/dialogs.js"></script>
+    <script src="app/files.js"></script>
+    <script src="app/projects.js" data-feature="projects"></script>
+    <script src="app/templates.js" data-feature="templates"></script>
+    <script src="app/loads.js"></script>
+    <script src="app/sequence.js" data-feature="sequencing"></script>
     <script src="app.js"></script>
   </body>
 </html>

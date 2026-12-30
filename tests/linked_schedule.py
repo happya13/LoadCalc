@@ -2,6 +2,7 @@
 from playwright.sync_api import sync_playwright
 import json
 import os
+from workbench_actions import click_action
 
 
 def check(p):
@@ -14,7 +15,7 @@ def check(p):
         p.locator(selector).first.click()
 
     def action(name, key=None):
-        click(f'[data-action="{name}"]' + (f'[data-id="{key}"]' if key is not None else ''))
+        click_action(p, name, f'[data-id="{key}"]' if key is not None else '')
 
     def snapshot():
         with p.expect_download() as dl:

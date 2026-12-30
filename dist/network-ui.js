@@ -3,7 +3,20 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   const { state, refreshTab, uid, download, openLoad } = actions;
   const { E, L, esc, fmt, btn, select, textInput, label } = ui,
     N = E.network;
+  const { distribution = true, analysis = true, reporting = true, sequencing = true,
+    motorCalculation = true, simulation = true } = ui.features ?? {};
   const getNet = () => state().project.network ?? N.empty();
+  // A disabled editor must not flatten a stored model or orphan its linked profile.
+  function readOnlyReason(load, isTemplate = false) {
+    if (!load) return '';
+    if (!motorCalculation && load.motorPoint)
+      return L('Read only. Enable motor operating points to edit.', '只读。启用电机工作点法后可编辑。');
+    if (!sequencing && load.startSeconds !== undefined)
+      return L('Read only. Enable starting sequences to edit timed starts.', '只读。启用启动顺序后可编辑分段启动。');
+    if (!simulation && !isTemplate && state().project.timeSeries?.profiles.some(p => p.id === load.id))
+      return L('Read only. Enable simulation to edit this profiled load.', '只读。启用时序仿真后可编辑带周期的负载。');
+    return '';
+  }
   const manual = () => L('Manual', '手动输入');
   const current = () => state().result.scenario ?? L('All connected', '全部投入');
   const title = () => L('Distribution & modes', '配电与工况');
@@ -32,6 +45,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   }
   const h = (t) => `<h3>${t}</h3>`;
   function sourceHint(forGroup = false) {
+    if (!analysis) return '';
     const intro = L(
       'Add [measured], [manufacturer], [standard] or [experience] to the source.',
       '在出处旁标一项 [实测] [厂家] [规范] [经验]。',
@@ -44,7 +58,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
         );
     return `<details class="full net-note"><summary>${L('Source tags for range estimates', '范围试算的来源标签')}</summary>${intro} ${detail}</details>`;
   }
-  const { open, syncMode, submit, translateDialog } = LoadCalcNetworkForms(ui, actions, {
+  const { open, syncMode, submit, translateDialog } = distribution ? LoadCalcNetworkForms(ui, actions, {
     getNet,
     sourceHint,
     kinds,
@@ -52,9 +66,11 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     nodeOptions,
     index,
     action,
-  });
+    readOnlyReason,
+  }) : {};
   let tab = 'tree';
   function bar(view) {
+    if (!distribution) return '';
     const { result, project } = state(),
       net = getNet();
     const choices = net.cases.length
@@ -70,10 +86,15 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
       : view !== 'sequence' && project.loads.length && !result.rows.length
         ? L('No loads in this mode.', '本工况未投入负载。')
         : '';
+    const links = view === 'network'
+      ? route('loads', L('Load schedule', '负载清单')) +
+        route('results', analysis ? L('View analysis', '查看分析') : L('View results', '查看结果')) +
+        (reporting ? route('report', L('Load report', '负载报告')) : '')
+      : route('network', title());
     return `<div class="net-bar">${choices}<span>${result.rows.length} / ${project.loads.length} ${L('entries active', '项投入')} · ${view === 'simulation' ? L('Static ', '稳态 ') : ''}${fmt(result.runP, 2)} kW</span>
    ${ui.devices.has(view) ? `<span>${L('Screening uses the current mode only', '选型仅使用当前工况')}</span>` : ''}
    ${warning ? `<b class="net-alert">${warning}</b>` : ''}
-   <div class="actions">${view === 'network' ? route('loads', L('Load schedule', '负载清单')) + route('results', L('View analysis', '查看分析')) + route('report', L('Load report', '负载报告'), 'primary') : route('network', title())}</div></div>`;
+   <div class="actions">${links}</div></div>`;
   }
   function fallback() {
     return L(
@@ -107,7 +128,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
       parent.on += g.on;
       parent.contribution += g.contribution;
     }
-    const selected = nodes.get(state().scope) ?? nodes.get('root');
+    const selected = nodes.get(distribution ? state().scope : 'root') ?? nodes.get('root');
     function collect(node, items) {
       for (const id of node.children) collect(nodes.get(id), items);
       items.push(...node.items);
@@ -122,6 +143,10 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   }
   function attachButton(g, compact = false) {
     if (g.items.length === state().project.loads.length) return '';
+    if (!motorCalculation || !sequencing || !simulation) {
+      const members = new Set(g.items.map(item => item.load.id));
+      if (!state().project.loads.some(load => !members.has(load.id) && !readOnlyReason(load))) return '';
+    }
     return action(
       'attach',
       g.id,
@@ -130,6 +155,16 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   }
   function tree() {
     const { nodes, selected } = index();
+    function leaf({ load, row, node }) {
+      const id = esc(load.id);
+      const name = esc(load.name) + ` <small>${load.itemCode ? esc(load.itemCode) + ' · ' : ''}${ui.methodName(load)}</small>`;
+      const reason = readOnlyReason(load);
+      const entry = reason
+        ? `<span>${name}<small>${reason}</small></span>`
+        : `<button data-action="edit-load" data-id="${id}">${name}</button>`;
+      const move = reason ? '' : action('move', load.id, L('Move', '移至'));
+      return `<li class="net-leaf" data-leaf="${id}">${entry}${power(row, node)}${move}</li>`;
+    }
     function branch(id) {
       const g = nodes.get(id),
         u = g.util;
@@ -138,8 +173,8 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
       <span>${L('Node output', '节点输出')} ${fmt(g.p, 2)} kW　${fmt(g.q, 2)} kvar　${fmt(g.s, 2)} kVA</span>
       ${id !== 'root' ? `<small>${L('Project contribution', '项目贡献')} ${fmt(g.contribution, 2)} kW</small>` : ''}
       ${u ? `<small>ne ${fmt(u.ne, 3)} · KuΣ ${fmt(u.ku, 2)}% · Kmax ${factor(g)}</small>` : ''}</div>
-      <div class="actions">${btn(`${L('View loads', '查看清单')} · ${g.count}`, 'scope-loads', '', 'small', `data-id="${esc(id)}"`)}${action('node', id, L('Edit', '编辑'))}${action('child', id, L('Child', '子节点'), 'plus')}${action('load', id, L('New load', '新负载'), 'plus')}${attachButton(g, true)}${id !== 'root' ? action('remove-node', id, L('Delete', '删除')) : ''}</div></div>
-      <ul>${g.children.map(branch).join('')}${g.items.map(({ load: l, row }) => `<li class="net-leaf" data-leaf="${esc(l.id)}"><button data-action="edit-load" data-id="${esc(l.id)}">${esc(l.name)} <small>${l.itemCode ? esc(l.itemCode) + ' · ' : ''}${ui.methodName(l)}</small></button>${power(row, g)}${action('move', l.id, L('Move', '移至'))}</li>`).join('')}</ul></li>`;
+      <div class="actions">${btn(`${L('View loads', '查看清单')} · ${g.count}`, 'scope-loads', '', 'small', `data-id="${esc(id)}"`)}${action('node', id, L('Edit', '编辑'))}${action('child', id, L('Child', '子节点'), 'plus')}${action('load', id, L('Add load', '添加负载'), 'plus')}${attachButton(g, true)}${id !== 'root' ? action('remove-node', id, L('Delete', '删除')) : ''}</div></div>
+      <ul>${g.children.map(branch).join('')}${g.items.map(leaf).join('')}</ul></li>`;
     }
     const notes = [];
     if (nodes.size > 1) notes.push(L('The schedule includes child nodes.', '清单包含下级节点。'));
@@ -148,6 +183,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     return `${notes.length ? `<p class="net-note">${notes.join(' ')}</p>` : ''}<ul class="net-tree">${branch('root')}</ul>`;
   }
   function scheduleTree({ nodes, selected }) {
+    if (!distribution) return '';
     const title = L('Distribution tree', '配电树');
     const all = L('All loads', '全部负载');
     const options = [...nodes.values()].map((g) => [
@@ -186,7 +222,10 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
       L('Maintenance', '检修'),
       L('Maximum load', '最大负荷'),
     ];
-    return `<p class="net-note">${L('Only saved modes are compared. Each has its own start sequence. New loads are active in all modes.', '只比较已建工况。各工况独立设置启动顺序，新负载默认全部投入。')}</p>
+    const note = sequencing
+      ? L('Only saved modes are compared. Each has its own start sequence. New loads are active in all modes.', '只比较已建工况。各工况独立设置启动顺序，新负载默认全部投入。')
+      : L('Only saved modes are compared. New loads are active in all modes.', '只比较已建工况，新负载默认全部投入。');
+    return `<p class="net-note">${note}</p>
     <div class="actions">${presets
       .filter((n) => !net.cases.some((c) => c.name === n))
       .map((n) => action('preset', n, n, 'plus'))
@@ -201,6 +240,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     ${h('Kmax · ne × KuΣ (%)')}${matrix ? `<p>${esc(matrix.source)}</p><div class="table-wrap"><table><thead><tr><th>ne / KuΣ</th>${matrix.ku.map((k) => `<th>${k}%</th>`).join('')}</tr></thead><tbody>${matrix.ne.map((v, i) => `<tr><td>${v}</td>${matrix.values[i].map((k) => `<td>${k}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${action('remove-matrix', '', L('Remove matrix', '移除矩阵'))}` : L('No matrix loaded. Add your own table or import a library.', '尚未配置矩阵，可粘贴自有表格或导入参数库。')}`;
   }
   function page() {
+    if (!distribution) return '';
     return `<section class="card net-config"><div class="card-head"><div class="actions">${[
       ['tree', L('Distribution tree', '配电树')],
       ['cases', L('Operating modes', '运行工况')],
@@ -213,8 +253,16 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   }
   function editLoad(load, nodeId, id) {
     const { project, modalState } = state();
-    const modeStep = project.network?.cases.length && !modalState.inactive ? load.step : undefined;
-    return E.upsertLoad(project, load, { id, create: !modalState.id, modeStep, nodeId });
+    const original = modalState.id && project.loads.find(item => item.id === id);
+    const reason = readOnlyReason(original) || readOnlyReason(load);
+    if (reason) throw new Error(reason);
+    // A hidden selector must leave the base step, mode plan and node ownership intact.
+    const data = sequencing ? load : { ...load, step: original?.step ?? 1 };
+    const modeStep = sequencing && project.network?.cases.length && !modalState.inactive
+      ? load.step : undefined;
+    return E.upsertLoad(project, data, {
+      id, create: !modalState.id, modeStep, nodeId: distribution ? nodeId : undefined,
+    });
   }
   function preview(load, nodeId) {
     const { project, modalState } = state();
@@ -235,8 +283,8 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
   }
   function editor(l, isTemplate) {
     const net = getNet();
-    return `${!isTemplate && net.nodes.length > 1 ? select('nodeId', l.nodeId ?? N.owner(net, l.id), nodeOptions(), L('Distribution node', '所属节点')) : ''}
-   ${net.parameters.entries.length ? select('parameter', '', [['', L('Select to apply', '选择参数带入')], ...net.parameters.entries.map((e, i) => [String(i), `${e.name} · ${label(e.key)} ${e.value}${E.fields[e.key].unit}`])], L('Engineering references', '工程参数库')) : ''}
+    return `${distribution && !isTemplate && net.nodes.length > 1 ? select('nodeId', l.nodeId ?? N.owner(net, l.id), nodeOptions(), L('Distribution node', '所属节点')) : ''}
+   ${distribution && net.parameters.entries.length ? select('parameter', '', [['', L('Select to apply', '选择参数带入')], ...net.parameters.entries.map((e, i) => [String(i), `${e.name} · ${label(e.key)} ${e.value}${E.fields[e.key].unit}`])], L('Engineering references', '工程参数库')) : ''}
    <div id="applied-refs" class="full net-note" hidden></div>`;
   }
   function sourceField(l) {
@@ -252,6 +300,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     area.innerHTML = sources({ references: refs });
   }
   function applyRef(f) {
+    if (!distribution) return;
     const e = getNet().parameters.entries[f.elements.parameter.value];
     if (!e) return;
     const method = E.parameterMethods[e.key];
@@ -262,6 +311,7 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
     f.elements.parameter.value = '';
   }
   function handle(a, id) {
+    if (!distribution) return;
     if (a === 'tab') {
       tab = id;
       refreshTab();
@@ -282,21 +332,17 @@ globalThis.LoadCalcDistribution = function (ui, actions) {
       );
       return;
     }
-    if (a === 'import') {
-      const f = document.querySelector('#file-input');
-      f.dataset.mode = 'parameters';
-      f.value = '';
-      f.click();
-      return;
-    }
+    if (a === 'import') return actions.chooseFile('parameters');
     open(a, id);
   }
   function importParameters(data) {
+    if (!distribution) return;
     if (data?.format !== 'loadcalc-parameters' || data.version !== E.fileVersion)
       throw new Error(L('Invalid parameter library', '参数库格式或版本错误'));
     open('replace', '', N.parameters(data.parameters));
   }
   return {
+    readOnlyReason,
     index,
     power,
     scheduleTree,

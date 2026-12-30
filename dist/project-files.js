@@ -5,6 +5,13 @@ globalThis.LoadCalcFiles = function (E, L, confirmLargeFile) {
   const normalLimit = 10 * mib;
   const backupLimit = 24 * mib;
 
+  function projectFileName(name, full = false) {
+    const safe = name.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+    const stem = Array.from(safe).slice(0, 70).join('').replace(/[ .]+$/, '') || 'loadcalc-project';
+    const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem);
+    return (reserved ? '_' : '') + stem + (full ? '-backup.json' : '.json');
+  }
+
   function sizeError(parameters) {
     return new Error(parameters
       ? L('Parameter files cannot exceed 10 MiB.', '参数文件不能超过 10 MiB。')
@@ -72,5 +79,5 @@ globalThis.LoadCalcFiles = function (E, L, confirmLargeFile) {
     }
     return { kind: 'import', data: E.readProject(data) };
   }
-  return { download, readFile };
+  return { download, readFile, projectFileName };
 };

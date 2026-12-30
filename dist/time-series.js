@@ -62,6 +62,70 @@
     return { duration, interval, profiles: clean };
   }
 
+  // The cycle replaces the entire steady contribution. Its PF is displacement
+  // PF, so derive it from P and Q before adding harmonic distortion.
+  const equivalent = (a, b) => a === b ||
+    (typeof a === 'number' && Math.abs(a - b) <= Number.EPSILON * 8 * Math.max(a, b));
+  function cycleReference({ load, p, q, localP, dpf }) {
+    const pf = p || q ? p / Math.hypot(p, q) : 1;
+    return {
+      kw: p, pf: equivalent(pf, dpf) ? dpf : pf,
+      localKw: localP ?? p, localPf: dpf ?? pf,
+      phase: load.phase ?? '', thdi: load.thdi ?? 0,
+    };
+  }
+
+  function cyclePrefill(reference, local = false) {
+    const kw = local ? reference.localKw : reference.kw;
+    const pf = local ? reference.localPf : reference.pf;
+    // Leave an unrepresentable input blank. Clipping it silently would change
+    // the load even when the user accepts the defaults without editing.
+    return {
+      kw: validPower(kw) && kw <= limits.kw ? +kw.toPrecision(10) : '',
+      pf: pf >= 0.1 && pf <= 1 ? +pf.toPrecision(8) : '',
+    };
+  }
+
+  // Keep review state outside project files. Compare electrical effects, not
+  // individual input fields (a peer's Kmax or a parent node may change them).
+  function createCycleReview() {
+    const accepted = new Map();
+    const pending = new Map();
+    function update(rows, profiles) {
+      const signatures = new Map(profiles.map((profile) => [profile.id, JSON.stringify(profile)]));
+      pending.clear();
+      for (const [id, entry] of accepted) {
+        if (entry.signature !== signatures.get(id)) accepted.delete(id);
+      }
+      for (const row of rows) {
+        const { id } = row.load;
+        if (!signatures.has(id)) continue;
+        const current = cycleReference(row);
+        const previous = accepted.get(id)?.reference;
+        if (!previous) {
+          accepted.set(id, { signature: signatures.get(id), reference: current });
+          continue;
+        }
+        const changed = Object.keys(current).filter((key) => !equivalent(previous[key], current[key]));
+        if (changed.length) pending.set(id, { previous, current, changed });
+      }
+    }
+    function keep(id) {
+      if (!pending.has(id)) return;
+      accepted.get(id).reference = pending.get(id).current;
+      pending.delete(id);
+    }
+    return {
+      update, keep,
+      clear() {
+        accepted.clear();
+        pending.clear();
+      },
+      change: (id) => pending.get(id),
+      needsReview: (id) => id === undefined ? pending.size > 0 : pending.has(id),
+    };
+  }
+
   // Count state entries in [offset, duration) without expanding repeated cycles.
   function entries(profile, duration) {
     const span = duration - profile.offset;
@@ -275,5 +339,5 @@
     return { normalize, simulate: run.bind(null, engine), limits };
   }
   const simulate = (project, config, result) => run(getEngine(), project, config, result);
-  return { normalize, simulate, limits, withEngine };
+  return { normalize, simulate, limits, withEngine, cycleReference, cyclePrefill, createCycleReview };
 });

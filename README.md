@@ -25,16 +25,22 @@ Set the `PORT` environment variable before starting to use a different port. For
 
 Use a current Chrome or Edge browser for printing. Browser workflow tests use Chromium. Load the site over HTTP or HTTPS so the browser can fetch examples and run workers. The [operating guide](#limits-and-troubleshooting) covers file limits, recovery and rollback.
 
+### Build your own tool
+
+Preview enabled features, plugins and omitted assets with `npm run check:profile -- lite`. Run `npm run build:profile -- lite`, open the printed directory and run `node server.cjs`. Choose `full` for the entire workbench, `electrical` for distribution design, `generator` for a manual steady capacity check or `energy` for load profiles and metering. Check starting and derating separately.
+
+Edit [dist/config](dist/config/) to change the brand, theme, feature switches, workflow, new item defaults, report sections and trusted local extensions. See the [customization guide in Chinese](docs/customization.md) and [sample tool](dist/plugins/capacity.js). Rebuild after changing features. Back up JSON before changing the site's storage prefix.
+
 ### MIT license and redistribution
 
 The [MIT license](LICENSE) permits commercial use, modification and redistribution. Include the copyright and permission notices in all copies or substantial portions of the software. Keep `LICENSE` and `THIRD_PARTY.md` with the source. For static-only deployments, retain [LICENSE.txt](dist/LICENSE.txt) and [THIRD_PARTY.txt](dist/THIRD_PARTY.txt). See [Maintenance](docs/maintenance.md) for reproducible packaging.
 
-The stylesheet requests fonts from Google Fonts. This exposes connection details such as your IP address to that service. No font files are bundled. For an offline or isolated installation, remove the Google Fonts `@import` from `dist/styles.css` before opening the site. System fonts then apply. Check PDF pagination after changing fonts. Review the [third-party sources](THIRD_PARTY.md) before redistributing added assets.
+The site uses system fonts and makes no external font requests. Check PDF pagination after changing fonts. Review the [third-party sources](THIRD_PARTY.md) before redistributing added assets.
 
 ## Prepare a report
 
 1. Start a new project or explore the example. Use one supply point per project. Enter line-to-line voltage for a balanced three-phase system or supply voltage for a single-phase system.
-2. Enter motor shaft power, UPS output power or electrical input at 100% efficiency. Provide running PF, efficiency and demand as appropriate.
+2. Choose the rated shaft or UPS output, or select full-load electrical input to skip efficiency conversion. Enter 80 for 80% demand and 0.85 for a power factor of 0.85. Both motor entry points default to direct starting. Confirm the actual starting method.
 3. Group simultaneous starts together. Split equipment across entries to stagger starts. Previous groups stay on.
 4. Review the selected mode alongside independent maxima across saved modes. Expand the calculations and sensitivity trials as needed.
 5. Print the standard report for findings, checks and the active load schedule. Switch to the full report to include calculation assumptions, parameter sources and available engineering details. Current Chrome and Edge support printed project headers and page numbers.
@@ -54,15 +60,19 @@ All JSON files use `version: 1`, including the project inside a backup.
 
 You can also import a v1 project object directly. Each [operating mode](#distribution-and-modes) requires a `steps` array. Use `[]` when no loads are active.
 
-**Export JSON** saves the current project. **Backup with templates** also includes the latest saved local template library, including changes from another tab. Check the contents before sharing. An empty imported library leaves the current one intact. To replace the library, select the checkbox when importing a project with nonempty templates.
+In **File**, **Export JSON** saves the current project. **Backup with templates** also includes the latest saved local template library, including changes from another tab. Check the contents before sharing. An empty imported library leaves the current one intact. To replace the library, select the checkbox when importing a project with nonempty templates.
 
 ## Project library
+
+**Apply to schedule** updates the working project. A backed-up draft can be recovered separately. Use **Save project** to update the saved version in this browser. Repeated saves of identical content leave history intact. If a different tab updated the project, check the refreshed list before opening or downloading it.
+
+Project files retain the existing power and efficiency fields. For ordinary motor and UPS entries at 100% efficiency, the editor defaults to full-load electrical input on reopening.
 
 Use Projects to open, copy or download saved projects. Each project keeps up to five previous versions. Restoring a version or an automatic draft opens a copy. Save it to keep it as a separate project. Valid changes are backed up locally after a short idle period. Each backup has its own revision. A stale Projects list cannot delete a newer backup. A brief overlap between revisions requires enough space for both. Values in an unfinished load dialog are excluded. Concurrent edits to a stale version are saved separately. Export your work before changing browsers, origins or devices or clearing local storage.
 
 Project saves, deletions and template updates share a browser lock. If Web Locks is unavailable, the app serializes writes through IndexedDB. If both are unavailable, export JSON to preserve edits. A stale deletion or template update is rejected. Keep a copy of your edits before reloading.
 
-Use My Templates to export or import the library separately. Template import asks for confirmation before replacing the library.
+Use Templates to export or import the library separately. Template import asks for confirmation before replacing the library.
 
 Internal load IDs must be unique, nonblank and at most 256 characters long. Line breaks and NUL characters are invalid. Import repairs missing, invalid or duplicate IDs only when both `network` and `timeSeries` are absent. Files containing either structure require valid IDs so branch, mode and load profile references stay intact.
 
@@ -332,6 +342,8 @@ In a project file, `network.cases[].steps` lists the starting groups in order. E
 2. Set the simulation duration and demand interval. Edit a load's cycle, enter its initial off time, then add the states in order. Give each state a name, duration, total electrical input in kW and lagging displacement PF. The cycle repeats from the first state. Use 0 kW for an off state.
 3. Import meter readings from a CSV file for the same supply point, start time and demand interval. Export the curve as CSV to keep simulated values, matched readings and trial adjustments. Readings stay in the current session and are cleared when you switch projects or modes or change the simulation period. Project JSON keeps only the simulation settings.
 
+An independent cycle keeps its values when the steady input changes. Review the differences in **Load profiles** and keep or update individual states. Review reminders last for the current session. Check existing cycles when reopening a project.
+
 Profiles are shared across modes. Only active loads in the selected mode contribute. Each state's kW covers the entire load row, including all units and any UPS charging. The simulation retains the phase assignment and THDi. It applies no further quantity, efficiency, demand, utilization or diversity adjustments. Loads without a profile keep their steady contribution after all existing factors. Operating profiles run independently of the starting sequence. Include an explicit starting state to account for startup energy.
 
 The simulator integrates at state transitions. Peak power is the highest value reached during the run. Maximum demand is the highest average kW over complete, consecutive, non-overlapping windows starting at zero. A short final window contributes to energy and the curve but is excluded from maximum demand and meter comparisons. Times are in whole seconds. The limits are 365 days per run, 32 states per profile, 100,000 windows and 500,000 state entries per run.
@@ -397,7 +409,7 @@ const csv = M.exportCsv(series, check)
 
 Browser globals are `LoadCalc`, `LoadCalcTimeSeries` and `LoadCalcMeasurements` respectively. Pass `{ duration, interval, profiles: [{ id, offset, states: [{ name, seconds, kw, pf }] }] }` as the second argument to `simulate(project, config, result?)`. Each load ID can have at most one profile. The optional third argument can reuse an `E.calculate(project)` result from the same project. Assign the configuration to `project.timeSeries` and call `E.exportProject(project)`.
 
-Call `T.normalize(config, project)` to validate a configuration separately. For custom load methods, bind the same `engine` instance to `T.withEngine(engine).simulate(project, config)`, `require('./dist/report-data.js').withEngine(engine).build(project, result)` and `require('./dist/project-store.js').withEngine(engine).create(storage, edition, uid)`. The bundled browser workers do not load custom methods automatically.
+Call `T.normalize(config, project)` to validate a configuration separately. Put custom methods in [config/methods.js](dist/config/methods.js) so the page, sensitivity worker and simulation worker use the same rules. In Node, `require('./dist/engine-runtime.js')` returns `engine`, `store`, `reportData` and `timeSeries` bound to the same engine. Use its `create(methods)` factory for an isolated instance.
 
 Custom calculations receive the active mode’s effective `load.step`. The saved project keeps its base steps. A custom row without a range strategy still contributes to nominal kW. `projectRanges` marks the result `partial: true` and lists `method` as missing for that row. Its uncertainty is unknown.
 

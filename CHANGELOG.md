@@ -2,6 +2,15 @@
 
 ## 0.7.0-dev.1 — Development candidate
 
+- Build five configurable profiles from one source tree. Customize branding, workflow, new item defaults, report sections and local tools.
+- Preview effective profiles and excluded files with `npm run check:profile`. Separate project actions, editor forms, method registration, schedule operations, printable reports and meter comparison into focused modules.
+- Share deployment methods across the browser, workers and Node adapters. Preserve hidden project inputs and protect complex rows when their editors are disabled.
+
+- Keep project identity, draft status and file actions together. Restore navigation and preserve incomplete inputs while viewing help or projects.
+- Align default motor starts, retain operating points across type changes and show the power basis and percentage warnings before applying a load.
+- Review independent cycles after changes to steady demand, charging or network factors. Keep existing cycle data until explicitly updated.
+- Check revisions before opening and downloading projects. Preserve history on unchanged saves and respect template import choices across language switches.
+
 - Export the latest saved template library across tabs. Block unreadable template backups and allow private raw download and recovery from a verified nonempty library. Recover readable snapshots from a partially damaged project as separate copies.
 - Compact large project and template JSON. Files over 10 MiB require confirmation before reading, up to 24 MiB. Preserve your original browser storage and verify backups in a separate profile before upgrading.
 - Use only LoadCalc v1 JSON for projects, template libraries, combined backups and engineering parameters. Every operating mode requires an explicit `steps` array, including `[]` when no loads are active.

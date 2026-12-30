@@ -1,6 +1,7 @@
 """End-to-end distribution, mode, provenance and print checks in a clean profile."""
 import json
 import os
+from workbench_actions import click_action
 from playwright.sync_api import expect, sync_playwright
 import pymupdf
 
@@ -13,7 +14,7 @@ def check(page):
 
     def click(action, key=None):
         tail = f'[data-id="{key}"]' if key is not None else ''
-        page.locator(f'[data-action="{action}"]{tail}').first.click()
+        click_action(page, action, tail)
 
     def view(target):
         page.locator(f'[data-view="{target}"]').first.click()

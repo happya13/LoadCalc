@@ -1,0 +1,191 @@
+/* Shared project context and navigation for both editions. */
+.brand-header {
+  gap: 24px;
+  padding-block: 0;
+}
+@media (min-width: 1101px) and (min-height: 650px) {
+  .brand-header {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+  }
+  .workbench :is(input, select, button, textarea, summary, [tabindex], [data-entry], [data-leaf]) {
+    scroll-margin-top: 74px;
+  }
+}
+.brand-header .loadcalc-name { font-size: 24px; }
+.brand-header nav { margin-left: 6px; flex: 1; gap: 0 18px; flex-wrap: wrap; }
+.brand-header nav button {
+  font-size: 14px;
+  padding: 18px 0;
+  letter-spacing: 0;
+  color: #425d71;
+}
+.brand-header nav [data-view="library"] { margin-left: auto; }
+.brand-header .compact-label,
+.workflow b .compact-label { display: none; }
+.workflow button b span {
+  border: none;
+  background: transparent;
+  width: auto;
+  height: auto;
+  font: inherit;
+  color: inherit;
+}
+.workflow button.active b span { background: transparent; color: inherit; }
+.brand-header nav button:hover,
+.brand-header nav button.active { color: var(--brand-primary); }
+.brand-header nav button.active { border-color: var(--brand-primary); }
+.workbench { padding-block: 17px 26px; }
+.workbench .heading {
+  margin: 0 0 14px;
+  align-items: center;
+  flex-direction: row;
+}
+.heading .project-strip > span {
+  margin: 0;
+  color: #466477;
+  font-size: 14px;
+}
+.heading .project-strip > div { overflow-wrap: anywhere; }
+.heading .project-strip h2 {
+  color: #143753;
+  font-size: 19px;
+}
+.project-strip .project-code { color: #536e80; }
+.project-strip .dirty-dot { width: 7px; height: 7px; }
+.project-strip .dirty-dot.unsaved + .save-state { color: #89500a; }
+.heading .actions.project-actions {
+  display: flex;
+  width: auto;
+  margin: 0;
+  gap: 8px;
+}
+.project-actions .btn { min-height: 37px; padding: 7px 13px; }
+.project-actions .btn.primary, .workbench .btn.primary,
+#modal .btn.primary { background: var(--brand-primary); border-color: var(--brand-primary); }
+.project-actions .btn.primary:hover, .workbench .btn.primary:hover, #modal .btn.primary:hover { background: var(--brand-hover); }
+.project-actions .save-project { border-color: #9fbfce; color: #194c6b; }
+.project-files { position: relative; }
+.project-files summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+}
+.project-files summary::-webkit-details-marker { display: none; }
+.project-files summary .icon:last-child { width: 14px; }
+.project-files[open] summary { background: #e5f1f9; }
+.file-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 10;
+  padding: 5px;
+  right: 0;
+  min-width: 196px;
+  background: white;
+  box-shadow: 0 6px 20px #183c551f;
+  border: 1px solid #d9e4ec;
+  border-radius: 8px;
+}
+.file-options .btn { border: 0; width: 100%; justify-content: start; }
+.file-options .btn:hover { background: #eef6fa; }
+.workflow { margin: 0 0 14px; }
+.workflow button { padding: 9px 15px; color: #405e75; }
+.workflow button:not(.active):hover { background: #f2f7fa; }
+.workflow button b { font-weight: 600; }
+.workflow button.active {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border-bottom-color: var(--brand-primary);
+}
+.workflow button.active span { background: var(--brand-primary); border-color: var(--brand-primary); }
+.tool-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  margin-bottom: 14px;
+  border-top: 1px solid #d9e3ea;
+}
+.tool-context h1 { font-size: 20px; }
+.tool-context button { color: #07648b; font-size: 14px; font-weight: 600; }
+#page:focus { outline: none; }
+.workbench .net-bar { margin-bottom: 14px; padding: 7px 14px; gap: 8px 14px; }
+.workbench .net-bar .btn { min-height: 32px; padding: 6px 11px; }
+.workbench .card-sub { color: #536b7d; }
+.workbench .card-head { padding: 15px 19px; }
+#conditions-form .form-grid { padding: 16px 19px 18px; }
+#conditions-form .field :is(input,select) { min-height: 42px; padding-block: 9px; }
+#conditions-form .field label { color: #35546b; }
+#conditions-form .field .hint { margin-top: 4px; }
+#planning-value { color: #005f82; font-weight: 600; }
+.workbench .summary-list { gap: 11px; }
+.workbench .summary, .workbench .peak-box { padding: 18px; }
+.workbench .summary-grid { margin-block: 15px; }
+.workbench .summary .big-number { font-size: 36px; }
+.cycle-alert {
+  display: block;
+  color: #75410a;
+  background: #fff0d8;
+  border: 1px solid #edc78b;
+  margin: 0 0 12px;
+  padding: 9px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  text-align: left;
+}
+.cycle-mark { color: #096489; }
+.cycle-mark.review { color: #874300; }
+.template-quick { padding: 16px 20px 20px; }
+.template-quick h3 { font-size: 16px; margin-bottom: 12px; }
+@media (max-width: 1100px) {
+  .brand-header { gap: 0 16px; padding-top: 8px; }
+  .brand-header nav { flex-basis: 100%; gap: 4px 15px; margin: 0; }
+  .brand-header nav button { padding: 10px 0; }
+  .brand-header nav [data-view="library"] { margin-left: 0; }
+}
+@media (max-width: 800px) {
+  .workbench { padding-top: 12px; }
+  .workbench .heading { gap: 9px; }
+  .heading .project-strip > span { font-size: 13px; }
+  .heading .project-strip h2 { font-size: 17px; }
+  .workflow button { gap: 6px; padding: 9px 6px; }
+  .project-files .file-options { left: 0; right: auto; }
+  .heading .actions.project-actions { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-width: 560px) {
+  .brand-header { gap: 0; }
+  .brand-header .loadcalc-name { font-size: 21px; }
+  .brand-header nav { flex-wrap: wrap; gap: 0 8px; justify-content: space-between; }
+  .brand-header nav button { font-size: 14px; padding: 10px 3px; }
+  .brand-header .wide-label, .workflow button b .wide-label { display: none; }
+  .brand-header .compact-label, .workflow button b .compact-label { display: inline; }
+  .heading .actions.project-actions { width: 100%; }
+  .workbench .heading .project-actions > .btn,
+  .project-files summary.btn { padding: 7px 8px; font-size: 13px; gap: 4px; }
+  .project-actions > .btn .icon, .project-files summary .icon:first-child { display: none; }
+  .project-actions .primary { margin-left: auto; }
+  .workflow:lang(en), .workflow { flex-wrap: nowrap; margin-block: 0 12px; }
+  .workflow button, .workflow:lang(en) button {
+    flex: 1 1 0;
+    flex-direction: column;
+    padding: 8px 2px;
+    justify-content: center;
+    text-align: center;
+  }
+  .workflow button > span { display: none; }
+  .workflow button b { font-size: 13px; }
+  .workbench .net-bar .actions { width: 100%; margin: 0; }
+  .workbench .net-bar .field { flex-wrap: wrap; }
+  .workbench .net-bar select { max-width: 100%; }
+  .workbench .card-head, #conditions-form .form-grid { padding: 14px; }
+  .tool-context { padding-top: 10px; margin-bottom: 10px; }
+  .tool-context h1 { font-size: 17px; }
+  .tool-context button { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .brand-header nav { gap: 0 3px; }
+  .brand-header nav button { padding-inline: 1px; }
+  .workflow button b { font-size: 12px; }
+}

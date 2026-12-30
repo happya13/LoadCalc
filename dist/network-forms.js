@@ -3,9 +3,10 @@
 globalThis.LoadCalcNetworkForms = function (
   ui,
   { state, loadBasis, commit, modal, closeModal, uid },
-  { getNet, kinds, modes, nodeOptions, index, action, sourceHint = () => '' },
+  { getNet, kinds, modes, nodeOptions, index, action, sourceHint = () => '', readOnlyReason = () => '' },
 ) {
   const { E, L, esc, btn, select, textInput, input, label } = ui;
+  const { distribution = true, sequencing = true } = ui.features ?? {};
   const N = E.network;
   const keys = Object.keys(E.parameterMethods);
   let dialog = null;
@@ -50,10 +51,14 @@ globalThis.LoadCalcNetworkForms = function (
     const target = nodes.get(id);
     const title = L('Move existing loads', '移入已有负载');
     const ok = L('Move selected loads', '移入所选负载');
-    const candidates = [...nodes.values()].filter((n) => n.id !== id).flatMap((n) => n.items);
+    const candidates = [...nodes.values()].filter((n) => n.id !== id)
+      .flatMap((n) => n.items).filter(item => !readOnlyReason(item.load));
+    const note = sequencing
+      ? L('All modes use the new node. Start steps and active states stay unchanged. Group factors recalculate.', '所有工况按新节点重算，启动步骤和投入状态不变。')
+      : L('All modes use the new node. Active states stay unchanged. Group factors recalculate.', '所有工况按新节点重算，投入状态不变。');
     const body = `<div class="full attach-list">
       <p class="net-note">${L('Destination', '目标节点')} · <strong>${esc(target.path.join(' / '))}</strong></p>
-      <p class="net-note">${L('All modes use the new node. Start steps and active states stay unchanged. Group factors recalculate.', '所有工况按新节点重算，启动步骤和投入状态不变。')}</p>
+      <p class="net-note">${note}</p>
       <input type="search" id="attach-search" placeholder="${L('Search loads, IDs or nodes', '搜索负载、编号或节点')}" aria-label="${L('Search existing loads', '搜索已有负载')}">
       <div class="net-checks">${candidates.map(({ load: l, node: g }) => `<label><input type="checkbox" name="attach" value="${esc(l.id)}"><span><b>${esc(l.name)}</b> · ${l.itemCode ? esc(l.itemCode) + ' · ' : ''}${loadBasis(l)}<small>${esc(g.parent ? g.path.slice(1).join(' / ') : L('Project root', '项目直属'))}</small></span></label>`).join('')}</div>
       <p class="net-note" id="attach-count" aria-live="polite"></p></div>`;
@@ -130,6 +135,7 @@ globalThis.LoadCalcNetworkForms = function (
     }
   }
   function open(a, id, data) {
+    if (!distribution) return;
     dialog = { a, id, data };
     const { title, body, ok = L('Save', '保存') } = describe(a, id);
     modal(
@@ -255,6 +261,7 @@ globalThis.LoadCalcNetworkForms = function (
     },
   };
   function submit(form) {
+    if (!distribution) return;
     const { a, id } = dialog;
     if (!Object.hasOwn(actions, a)) throw new E.ValidationError('format', 'network');
     const net = structuredClone(getNet());
@@ -262,6 +269,14 @@ globalThis.LoadCalcNetworkForms = function (
     const d = Object.fromEntries(fd);
     const moved = fd.getAll('attach');
     if (a === 'attach' && !moved.length) return;
+    if (a === 'attach' || a === 'move') {
+      const ids = new Set(a === 'attach' ? moved : [id]);
+      for (const load of state().project.loads) {
+        if (!ids.has(load.id)) continue;
+        const reason = readOnlyReason(load);
+        if (reason) throw new Error(reason);
+      }
+    }
     const node = net.nodes.find((n) => n.id === id);
     actions[a]({ ...dialog, net, node, d, fd, moved });
     commit(net, {

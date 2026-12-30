@@ -1,22 +1,21 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports)
-    module.exports = factory(
-      require('./network.js'),
-      require('./electrical.js'),
-      require('./review.js'),
-      require('./motor-model.js'),
-      () => require('./time-series.js'),
-    );
-  else
-    root.LoadCalc = factory(
-      root.LoadCalcNetwork,
-      root.LoadCalcElectrical,
-      root.LoadCalcReview,
-      root.LoadCalcMotorModel,
-      () => root.LoadCalcTimeSeries,
-    );
-})(globalThis, function createEngine(createNetwork, electrical, review, createMotor, getTimeSeries, extensions) {
+  const node = typeof module === 'object' && module.exports;
+  const engine = factory({
+    createNetwork: node ? require('./network.js') : root.LoadCalcNetwork,
+    electrical: node ? require('./electrical.js') : root.LoadCalcElectrical,
+    review: node ? require('./review.js') : root.LoadCalcReview,
+    createMotor: node ? require('./motor-model.js') : root.LoadCalcMotorModel,
+    createMethods: node ? require('./engine/methods.js') : root.LoadCalcMethodRegistry,
+    createSchedule: node ? require('./engine/schedule.js') : root.LoadCalcSchedule,
+    sample: node ? require('./engine/sample.js') : root.LoadCalcSample,
+    getTimeSeries: () => node ? require('./time-series.js') : root.LoadCalcTimeSeries,
+  });
+  if (node) module.exports = engine;
+  else root.LoadCalc = engine;
+})(globalThis, function createEngine(dependencies, extensions) {
   'use strict';
+  const { createNetwork, electrical, review, createMotor, createMethods, createSchedule, sample, getTimeSeries } =
+    dependencies;
   const projectFormat = 'loadcalc-project';
   const fileVersion = 1;
   const { input: motorInput, ratedLimit, shaftFields, shaftKeys, checkSlipSpeed, atShaftInput, pumpHead,
@@ -111,83 +110,7 @@
     general: Object.freeze({ kw: 10, pf: 0.9, efficiency: 100 }),
     custom: Object.freeze({ kw: 10, pf: 0.95, efficiency: 100 }),
   });
-  const defaults = () => ({
-    version: fileVersion,
-    name: 'Industrial Park · Standby Power',
-    code: 'LC-2026-001',
-    location: 'Shanghai, China',
-    duty: 'standby',
-    phases: 3,
-    frequency: 50,
-    voltage: 400,
-    altitude: 100,
-    temperature: 40,
-    targetLoad: 80,
-    voltageDip: 20,
-    stepCount: 4,
-    loads: [
-      {
-        id: 'l1',
-        name: 'Essential lighting',
-        type: 'lighting',
-        kw: 24,
-        qty: 1,
-        pf: 0.95,
-        efficiency: 100,
-        demand: 100,
-        step: 1,
-        start: 'direct',
-      },
-      {
-        id: 'l2',
-        name: 'Office & control systems',
-        type: 'general',
-        kw: 18,
-        qty: 1,
-        pf: 0.9,
-        efficiency: 100,
-        demand: 100,
-        step: 1,
-        start: 'direct',
-      },
-      {
-        id: 'l3',
-        name: 'Fire pump',
-        type: 'motor',
-        kw: 37,
-        qty: 1,
-        pf: 0.85,
-        efficiency: 92,
-        demand: 100,
-        step: 2,
-        start: 'star',
-      },
-      {
-        id: 'l4',
-        name: 'Ventilation fans',
-        type: 'motor',
-        kw: 15,
-        qty: 2,
-        pf: 0.85,
-        efficiency: 90,
-        demand: 100,
-        step: 3,
-        start: 'soft',
-      },
-      {
-        id: 'l5',
-        name: 'UPS system',
-        type: 'ups',
-        kw: 30,
-        qty: 1,
-        pf: 0.95,
-        efficiency: 95,
-        demand: 80,
-        step: 4,
-        start: 'direct',
-      },
-    ],
-  });
+  const defaults = (lang = 'en') => sample(fileVersion, lang);
   class ValidationError extends Error {
     constructor(code, field = '', min, max) {
       super(`${code}: ${field}${min !== undefined ? ` (${min}–${max})` : ''}`);
@@ -215,104 +138,8 @@
     if (typeof v !== 'string' || !v.trim() || v.length > max) fail('text', field, 1, max);
     return v;
   }
-  const methodOf = (l) => (l.method === undefined ? 'demand' : l.method);
-  // The same registry drives validation, editor fields, references, trials and report formulas.
-  function strategy({
-    labelKey,
-    display,
-    keys,
-    parameters = keys,
-    equipment = true,
-    areaEstimate = false,
-    basis,
-    calculate,
-    trialKeys,
-  }) {
-    const referenceKeys = Object.freeze([...parameters]);
-    return Object.freeze({
-      labelKey,
-      display,
-      equipment,
-      areaEstimate,
-      basis,
-      calculate,
-      keys: Object.freeze([...keys]),
-      parameters: referenceKeys,
-      trialKeys: trialKeys ?? (() => referenceKeys),
-    });
-  }
-  const builtins = {
-    demand: strategy({
-      labelKey: 'demand',
-      keys: ['demand'],
-      calculate(load, base) {
-        if (hasPoint(load)) return motorOperatingPoint(load);
-        return { p: (base * load.demand) / 100, averageKw: null };
-      },
-    }),
-    utilization: strategy({
-      labelKey: 'utilization',
-      keys: ['utilization', 'maxFactor'],
-      calculate(load, base) {
-        const averageKw = (base * load.utilization) / 100;
-        return {
-          p: averageKw * load.maxFactor,
-          averageKw,
-          checkFactors: load.utilization * load.maxFactor > 100,
-        };
-      },
-      trialKeys: (group) => (group.util.factor === null ? ['utilization', 'maxFactor'] : ['utilization']),
-    }),
-    area: strategy({
-      labelKey: 'area',
-      keys: ['area', 'density'],
-      parameters: ['density'],
-      equipment: false,
-      areaEstimate: true,
-      basis: (l) => `${l.area} m² × ${l.density} W/m²`,
-      calculate: (load) => ({ p: (load.area * load.density) / 1000, averageKw: null }),
-    }),
-  };
-  // Only method-specific controls are rendered from keys. Shared fields already
-  // have their own editor controls and must not be registered a second time.
-  const methodFields = new Set(Object.values(builtins).flatMap((rule) => rule.keys));
-  const additions = Object.entries(extensions ?? {}).map(([id, rule]) => {
-    if (
-      !/^[a-z][a-z0-9_]*$/i.test(id) ||
-      id in builtins ||
-      id in equipmentDefaults ||
-      typeof rule?.calculate !== 'function' ||
-      (rule.basis !== undefined && typeof rule.basis !== 'function') ||
-      (rule.trialKeys !== undefined && typeof rule.trialKeys !== 'function') ||
-      (rule.parameters !== undefined && !Array.isArray(rule.parameters)) ||
-      (rule.equipment !== undefined && typeof rule.equipment !== 'boolean') ||
-      (rule.areaEstimate !== undefined && typeof rule.areaEstimate !== 'boolean') ||
-      !Array.isArray(rule.keys) ||
-      new Set(rule.keys).size !== rule.keys.length ||
-      rule.keys.some((key) => !methodFields.has(key)) ||
-      (rule.areaEstimate && rule.equipment !== false)
-    )
-      throw new TypeError('Invalid method: ' + id);
-    const display = {};
-    for (const key of ['name', 'hint', 'formula']) {
-      const pair = rule.display?.[key] ?? display.name ?? [id, id];
-      if (!Array.isArray(pair) || pair.length !== 2 || pair.some((v) => typeof v !== 'string' || !v.trim()))
-        throw new TypeError('Invalid method label: ' + id);
-      display[key] = Object.freeze([...pair]);
-    }
-    return [id, strategy({ ...rule, labelKey: id, display: Object.freeze(display) })];
-  });
-  const methods = Object.freeze({ ...builtins, ...Object.fromEntries(additions) });
-  const methodKeys = Object.freeze([...new Set(Object.values(methods).flatMap((rule) => rule.keys))]);
-  const parameterMethods = Object.create(null);
-  for (const [id, rule] of Object.entries(methods)) {
-    for (const key of rule.parameters) {
-      if (Object.hasOwn(parameterMethods, key) || !rule.keys.includes(key))
-        throw new Error('Invalid reference parameter: ' + key);
-      parameterMethods[key] = id;
-    }
-  }
-  Object.freeze(parameterMethods);
+  const { methods, methodKeys, parameterMethods, methodOf, isBuiltInMethod, usesExtensions } =
+    createMethods({ extensions, equipmentDefaults, hasPoint, motorOperatingPoint });
   // Line breaks and NUL cannot round-trip through HTML form values used for node membership.
   const validLoadId = (id) =>
     typeof id === 'string' && id.trim().length > 0 && id.length <= 256 && !/[\r\n\0]/.test(id);
@@ -711,143 +538,9 @@
       checkFactors,
     };
   }
-  function requireUniqueLoad(p, id) {
-    const matches = p.loads.filter((l) => l.id === id);
-    if (!validLoadId(id) || !matches.length) fail('missing', 'load');
-    if (matches.length > 1) fail('duplicate', 'id');
-  }
-  // data.step is the base assignment. Only an explicit modeStep moves an existing
-  // load in a mode, so a property-only edit can safely use project.loads.
-  function upsertLoad(p, data, { id, nodeId, create, modeStep }) {
-    checkVersion(p?.version);
-    if (!validLoadId(id)) fail('format', 'id');
-    if (create) {
-      if (p.loads.some((l) => l.id === id)) fail('duplicate', 'id');
-    } else requireUniqueLoad(p, id);
-    const load = cleanLoad({ ...data, id });
-    const mode = activeMode(p);
-    // Isolate the distribution tree and inactive modes before changing membership.
-    const next = mode ? normalize(p) : { ...p };
-    if (!mode && nodeId !== undefined) next.network = structuredClone(p.network ?? network.empty());
-    if (nodeId !== undefined) network.assign(next.network, id, nodeId);
-    if (mode) {
-      if (!create) load.step = p.loads.find((l) => l.id === id).step;
-      if (modeStep !== undefined) {
-        if (mode.off.includes(id)) fail('choice', 'load');
-        const groups = activeMode(next).steps;
-        if (!groups.length && create) groups.push([]);
-        number(modeStep, 1, groups.length, 'step', true);
-        if (create) {
-          const peer = groups[modeStep - 1][0];
-          load.step = p.loads.find((l) => l.id === peer)?.step ?? 1;
-        }
-        placeLoad(groups, id, modeStep);
-        activeMode(next).steps = groups.filter((group) => group.length);
-      }
-    } else if (modeStep !== undefined) fail('choice', 'cases');
-    next.loads = create ? [...p.loads, load] : p.loads.map((l) => (l.id === id ? load : l));
-    if (create && mode) {
-      for (const c of next.network.cases) {
-        if (c.id !== mode.id || modeStep === undefined) c.steps = network.syncSteps(next.loads, c);
-      }
-    }
-    return validate(next);
-  }
-  function removeLoad(p, id) {
-    checkVersion(p?.version);
-    requireUniqueLoad(p, id);
-    const next = normalize(p);
-    next.loads = next.loads.filter((l) => l.id !== id);
-    if (next.timeSeries)
-      next.timeSeries.profiles = next.timeSeries.profiles.filter((profile) => profile.id !== id);
-    if (next.network) {
-      network.assign(next.network, id, 'root');
-      for (const c of next.network.cases) {
-        c.off = c.off.filter((key) => key !== id);
-        c.steps = network.syncSteps(next.loads, c);
-      }
-    }
-    return validate(next);
-  }
-  function activeMode(p) {
-    if (!p.network?.cases.length) return null;
-    const mode = p.network.cases.find((c) => c.id === p.network.active);
-    if (!mode) fail('choice', 'cases');
-    return mode;
-  }
-  function sequenceGroups(p) {
-    checkVersion(p?.version);
-    const mode = activeMode(p);
-    if (mode) return network.modeSteps(p.loads, mode);
-    const count = p.stepCount ?? Math.max(1, ...p.loads.map((l) => l.step));
-    number(count, 1, limits.steps, 'stepCount', true);
-    const groups = Array.from({ length: count }, () => []);
-    for (const l of p.loads) {
-      number(l.step, 1, count, 'step', true);
-      groups[l.step - 1].push(l.id);
-    }
-    return groups;
-  }
-  function sequenceSteps(p) {
-    return sequenceGroups(p).map((_, i) => i + 1);
-  }
-  function saveSequence(p, groups) {
-    const mode = activeMode(p);
-    if (mode) {
-      const steps = groups.filter((group) => group.length);
-      const cases = p.network.cases.map((c) => (c === mode ? { ...c, steps } : c));
-      return normalize({ ...p, network: { ...p.network, cases } });
-    }
-    loadIds(p.loads);
-    const numbers = network.stepNumbers(groups);
-    return validate({
-      ...p,
-      stepCount: groups.length,
-      loads: p.loads.map((l) => ({ ...l, step: numbers.get(l.id) })),
-    });
-  }
-  function placeLoad(groups, id, target) {
-    const source = groups.find((group) => group.includes(id));
-    if (source === groups[target - 1]) return false;
-    if (source) source.splice(source.indexOf(id), 1);
-    groups[target - 1].push(id);
-    return true;
-  }
-  function moveLoad(p, id, target) {
-    requireUniqueLoad(p, id);
-    const groups = sequenceGroups(p);
-    number(target, 1, groups.length, 'step', true);
-    if (activeMode(p)?.off.includes(id)) fail('choice', 'load');
-    if (!placeLoad(groups, id, target)) return p;
-    return saveSequence(p, groups);
-  }
-  function moveStep(p, from, to) {
-    const groups = sequenceGroups(p);
-    number(from, 1, groups.length, 'step', true);
-    number(to, 1, groups.length, 'step', true);
-    const [moved] = groups.splice(from - 1, 1);
-    groups.splice(to - 1, 0, moved);
-    return saveSequence(p, groups);
-  }
-  function addStepWithLoad(p, id) {
-    requireUniqueLoad(p, id);
-    if (activeMode(p)?.off.includes(id)) fail('choice', 'load');
-    const groups = sequenceGroups(p);
-    const last = groups.at(-1);
-    if (activeMode(p) && last?.length === 1 && last[0] === id) return p;
-    if (groups.length >= limits.steps) fail('count', 'stepCount', 1, limits.steps);
-    groups.push([]);
-    placeLoad(groups, id, groups.length);
-    return saveSequence(p, groups);
-  }
-  function deleteStep(p, target) {
-    const groups = sequenceGroups(p);
-    number(target, 1, groups.length, 'step', true);
-    if (groups.length <= 1) fail('count', 'stepCount', 1, limits.steps);
-    const [removed] = groups.splice(target - 1, 1);
-    groups[Math.max(0, target - 2)].push(...removed);
-    return saveSequence(p, groups);
-  }
+  const { activeMode, ...schedule } = createSchedule({
+    checkVersion, validLoadId, loadIds, fail, number, limits, cleanLoad, normalize, validate, network,
+  });
 
   // Include screening inputs even when they do not change the electrical totals.
   function inputSnapshot({ name, phases, voltage, frequency, duty, targetLoad, stepCount, loads, network }) {
@@ -856,7 +549,6 @@
   // Two engines can register different formulas under the same name. The token
   // follows in-memory object spreads but deliberately does not survive JSON.
   const calculationOwner = Symbol('custom calculation engine');
-  const usesExtensions = (p) => additions.length && p.loads.some((l) => !Object.hasOwn(builtins, methodOf(l)));
   function verifySnapshot(project, result) {
     if (result?.inputSnapshot !== inputSnapshot(project)) fail('format', 'project');
     if (usesExtensions(project) && !result[calculationOwner]) fail('format', 'method');
@@ -1030,7 +722,7 @@
   }
 
   return {
-    createEngine: (rules) => createEngine(createNetwork, electrical, review, createMotor, getTimeSeries, rules),
+    createEngine: (rules) => createEngine(dependencies, rules),
     defaults,
     equipmentDefaults,
     runningKw,
@@ -1108,20 +800,14 @@
     readTemplates,
     validateLoad,
     methodOf,
-    isBuiltInMethod: (id) => Object.hasOwn(builtins, id),
+    isBuiltInMethod,
     matchRows,
     cleanLoad,
     loadPower,
     calculate,
     previewCalculate: calculate,
     validateTemplates,
-    upsertLoad,
-    removeLoad,
-    moveLoad,
-    sequenceSteps,
-    moveStep,
-    addStepWithLoad,
-    deleteStep,
+    ...schedule,
     ValidationError,
   };
 });

@@ -26,7 +26,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Check JavaScript syntax
         run: |
-          for file in dist/*.js scripts/*.cjs tests/*.cjs server.cjs; do node --check "$file"; done
+          for file in dist/*.js dist/*/*.js scripts/*.cjs tests/*.cjs server.cjs; do node --check "$file"; done
       - run: npm test
       - run: npm run check:motor
       - run: npm run check:ranges
@@ -66,3 +66,10 @@ jobs:
           python tests/electrical_workflow.py
           python tests/linked_schedule.py
           python tests/simulation_workflow.py
+          python tests/workbench_workflow.py
+          python tests/storage_workflow.py
+          python tests/load_editor_workflow.py
+          python tests/profile_review.py
+          python tests/profiles_workflow.py
+          python tests/methods_workflow.py
+          python tests/editor_modules_workflow.py

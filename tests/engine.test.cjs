@@ -44,6 +44,45 @@ for (const [method, rule] of Object.entries(E.methods)) {
   });
 }
 
+test('sample localization changes only names and location and returns independent projects', () => {
+  const english = E.defaults();
+  assert.deepEqual(E.defaults('en'), english);
+  assert.equal(english.name, 'Industrial Park · Standby Power');
+  const chinese = E.defaults('zh');
+  const names = { l1: '应急照明', l2: '办公及控制系统', l3: '消防泵', l4: '通风风机', l5: 'UPS 电源' };
+  const expected = {
+    ...english,
+    name: '工业园区备用供电 · 示例',
+    location: '中国上海',
+    loads: english.loads.map((row) => ({ ...row, name: names[row.id] ?? row.name })),
+  };
+  assert.deepEqual(chinese, expected);
+  chinese.loads[0].kw = 1;
+  assert.deepEqual(E.defaults('zh'), expected);
+  assert.deepEqual(E.defaults(), english);
+});
+
+test('schedule edits and calculation results use their own engine registry', () => {
+  const rule = (kw) => ({ fixed: { equipment: false, keys: [], calculate: () => ({ p: kw }) } });
+  const first = E.createEngine(rule(7));
+  const second = first.createEngine(rule(11));
+  const initial = p([], { stepCount: 2 });
+  const input = load({ method: 'fixed' });
+  const options = { create: true, id: 'custom' };
+  const added = first.upsertLoad(initial, input, options);
+  const moved = first.moveStep(added, 1, 2);
+  assert.equal(added.loads[0].step, 1);
+  assert.equal(moved.loads[0].step, 2);
+  assert.deepEqual(second.removeLoad(moved, 'custom'), initial);
+  const result = first.calculate(moved);
+  near(result.runP, 7);
+  near(second.calculate(moved).runP, 11);
+  assert.equal(first.matchRows(moved, result).length, 1);
+  assert.throws(() => second.matchRows(moved, result), { field: 'method' });
+  assert.throws(() => E.upsertLoad(initial, input, options), E.ValidationError);
+  assert.throws(() => first.removeLoad(initial, 'missing'), first.ValidationError);
+});
+
 test('editing one result cannot alter subsequent motor calculations', () => {
   const project = E.defaults();
   const result = E.calculate(project);

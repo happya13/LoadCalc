@@ -1,0 +1,24 @@
+/* Brand controls shared by the workbench and printable wordmark. */
+:root {
+  --brand-primary: #006ea3;
+  --brand-hover: #005982;
+  --brand-ink: #133d63;
+  --brand-soft: #e6f3fb;
+  --bg: #f6f8fa;
+  --font: Arial, 'Microsoft YaHei', sans-serif;
+}
+
+.loadcalc-name img {
+  width: 1.3em;
+  height: 1.3em;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: .35em;
+}
+.brand-header .loadcalc-name, .report .loadcalc-name, .site-footer .loadcalc-name {
+  color: var(--brand-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.brand-header .loadcalc-name { max-width: min(44vw, 15em); }
+body { font-family: var(--font); }

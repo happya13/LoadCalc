@@ -1,7 +1,7 @@
 'use strict';
 // Both report formats and the interactive analysis render the same ordered data.
 globalThis.LoadCalcReportTables = function (
-  { project, result, view, lang, data },
+  { project, result, view, lang, data, show },
   ui,
   { loadBasis, coefficients },
 ) {
@@ -15,6 +15,12 @@ globalThis.LoadCalcReportTables = function (
   const { comparison, levels } = result;
   const net = project.network;
   const { factor, ref } = ui.distribution;
+  const describeLoad = (load) => !show.motor && load.motorPoint
+    ? `${load.kw} kW × ${load.qty}`
+    : loadBasis(load);
+  const describeInputs = (load, point) => !show.motor && load.motorPoint
+    ? `PF ${load.pf}`
+    : coefficients(load, point);
   const note = (t) => `<p class="net-note">${t}</p>`;
   const heading = (t) => `<h3>${t}</h3>`;
   const num = (x) => fmt(x, 2);
@@ -37,7 +43,7 @@ globalThis.LoadCalcReportTables = function (
           L('Max A', '最大相 A'),
           L('Start kW', '启动 kW'),
           L('Start kVA', '启动 kVA'),
-          L('Peak kVA step', '峰值步骤'),
+          ...(show.starting ? [L('Peak kVA step', '峰值步骤')] : []),
         ],
         comparison.map((c) => [
           `${esc(c.scenario)}${c.id === net.active ? ' · ' + L('Current', '当前') : ''}${c.fallback ? `<small class="net-alert">${L('Kmax fallback', 'Kmax 回退')}</small>` : ''}${c.over ? `<small>${factorWarning()}</small>` : ''}`,
@@ -48,14 +54,14 @@ globalThis.LoadCalcReportTables = function (
           best(c, 'runA'),
           best(c, 'peakP'),
           best(c, 'peakS'),
-          c.step ?? '—',
+          ...(show.starting ? [c.step ?? '—'] : []),
         ]),
       ) +
       note(
-        L(
+        show.starting ? L(
           '* Each marked maximum is independent. Startup kW and kVA may peak at different steps. The following details are for the current mode.',
           '* 表示各列独立最大值。启动有功与视在峰值可能出现在不同步骤。以下计算明细对应当前工况。',
-        ),
+        ) : L('* Each marked maximum is independent.', '* 表示各列独立最大值。'),
       )
     );
   }
@@ -165,7 +171,7 @@ globalThis.LoadCalcReportTables = function (
             r ? num(r.localP) + ' / ' + num(r.localQ) : L('Off', '未投入'),
             fmt(g.pathP, 5) + ' / ' + fmt(g.pathQ, 5),
             r ? num(r.p) + ' / ' + num(r.q) : '—',
-            `${!r ? loadBasis(l) + ' · ' : ''}${coefficients(l, r?.operatingPoint)}<small>${ui.distribution.sources(l)}</small>`,
+            `${!r ? describeLoad(l) + ' · ' : ''}${describeInputs(l, r?.operatingPoint)}<small>${ui.distribution.sources(l)}</small>`,
           ];
         }),
       )
@@ -222,7 +228,7 @@ globalThis.LoadCalcReportTables = function (
     const trace = [
       net ? distributionTotals() : '',
       utilizationGroups(groups, matrix),
-      net && data.loads.length ? loadTrace() + modeSchedule() : '',
+      net && show.schedule && data.loads.length ? loadTrace() + (show.starting ? modeSchedule() : '') : '',
       lookupDetails(groups, matrix),
     ].join('');
     return { modes, nodes, trace };
@@ -230,6 +236,13 @@ globalThis.LoadCalcReportTables = function (
 
   function stepTable() {
     const r = result;
+    const names = (step) => {
+      if (step.names.join(', ').length <= 82) return step.names.map(esc).join(lang === 'zh' ? '、' : ', ');
+      const count = step.names.length;
+      return show.schedule
+        ? L(`${count} items • see schedule`, `${count} 项，详见清单`)
+        : L(`${count} items`, `${count} 项`);
+    };
     return loadTable(
       [
         L('Step / newly connected loads', '步骤 / 本步投入设备'),
@@ -242,7 +255,7 @@ globalThis.LoadCalcReportTables = function (
         L('Running', '稳态合计') + ' kVA',
       ],
       r.steps.map((s) => [
-        `<b>${s.step}</b> · ${s.names.join(', ').length > 82 ? L(`${s.names.length} items • see schedule`, `${s.names.length} 项，详见清单`) : s.names.map(esc).join(lang === 'zh' ? '、' : ', ')}`,
+        `<b>${s.step}</b> · ${names(s)}`,
         fmt(s.beforeS, 2),
         fmt(s.startP, 2),
         fmt(s.transientP, 2),
@@ -268,7 +281,7 @@ globalThis.LoadCalcReportTables = function (
     return `<small>${l.pfBasis === 'true' ? L('True PF', '真实 PF') : L('Displacement PF', '位移 PF')} · THDi ${l.thdi}%</small>`;
   }
   function detailTable(rows) {
-    const motorLabels = LoadCalcMotorLabels(ui);
+    const motorLabels = show.motor ? LoadCalcMotorLabels(ui) : null;
     // Keep shaft inputs, curve selections and scope warnings outside the narrow print columns.
     const motorNotes = new Map();
     const table = loadTable(
@@ -279,13 +292,11 @@ globalThis.LoadCalcReportTables = function (
         (project.network ? L('Contribution', '项目贡献') : L('Running', '运行')) + ' kW',
         (project.network ? L('Contribution', '项目贡献') : L('Running', '运行')) + ' kvar',
         (project.network ? L('Contribution', '项目贡献') : L('Running', '运行')) + ' kVA',
-        L('Starting method', '启动方式'),
-        L('Initial', '首段') + ' kVA',
-        L('Step', '步骤'),
+        ...(show.starting ? [L('Starting method', '启动方式'), L('Initial', '首段') + ' kVA', L('Step', '步骤')] : []),
       ],
       rows.map((x) => {
         const l = x.load;
-        const point = l.motorPoint ? x.operatingPoint ?? E.motorOperatingPoint(l) : undefined;
+        const point = show.motor && l.motorPoint ? x.operatingPoint ?? E.motorOperatingPoint(l) : undefined;
         if (point) {
           const detail = motorLabels.details(point);
           if (!motorNotes.has(detail)) motorNotes.set(detail, []);
@@ -293,24 +304,26 @@ globalThis.LoadCalcReportTables = function (
         }
         return [
           `<b>${esc(l.name)}</b><small>${[l.itemCode, l.zone, l.phase].filter(Boolean).map(esc).join(' · ')}</small><small>${methodName(l)}</small>${!E.methods[x.method].equipment ? '' : `<small>${esc(typeName(l))}</small>`}${x.rechargeKw ? `<small>${L('Recharge per unit', '单台回充')} +${l.rechargeKw} kW</small>` : ''}`,
-          loadBasis(l) +
+          describeLoad(l) +
             motorInputs(x, point) +
             (!project.network && (l.source || l.references)
               ? `<small>${ui.distribution.sources(l)}</small>`
               : ''),
-          coefficients(x.method === 'utilization' ? { ...l, maxFactor: fmt(l.maxFactor, 5) } : l, point) +
+          describeInputs(x.method === 'utilization' ? { ...l, maxFactor: fmt(l.maxFactor, 5) } : l, point) +
             harmonics(l) +
             (x.averageKw === null ? '' : `<small>${L('Mean', '平均')} ${fmt(x.averageKw, 2)} kW</small>`) +
             (x.checkFactors ? `<small><b>${factorWarning()}</b></small>` : ''),
           fmt(x.p, 2),
           fmt(x.q, 2),
           fmt(x.s, 2),
-          esc(startName(l)) +
-            (x.start
-              ? `<small>${x.start.amps !== undefined ? x.start.amps + L(' A/unit', ' A/台') : x.start.factor + '×'} · PF ${x.start.pf}</small>`
-              : ''),
-          fmt(x.startS, 2),
-          l.step,
+          ...(show.starting ? [
+            esc(startName(l)) +
+              (x.start
+                ? `<small>${x.start.amps !== undefined ? x.start.amps + L(' A/unit', ' A/台') : x.start.factor + '×'} · PF ${x.start.pf}</small>`
+                : ''),
+            fmt(x.startS, 2),
+            l.step,
+          ] : []),
         ];
       }),
       'equipment-table',

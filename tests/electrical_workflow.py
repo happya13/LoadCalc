@@ -2,6 +2,7 @@
 from playwright.sync_api import expect, sync_playwright
 import json
 import os
+from workbench_actions import click_action
 import pymupdf
 
 
@@ -12,7 +13,7 @@ def check(page):
     page.goto(os.environ.get('LOADCALC_URL', 'http://127.0.0.1:4173/'))
 
     def click(action):
-        page.locator(f'[data-action="{action}"]').first.click()
+        click_action(page, action)
 
     def view(target):
         page.locator(f'[data-view="{target}"]').first.click()
@@ -39,6 +40,7 @@ def check(page):
     page.fill('#f-itemCode', 'a1')
     page.click('#load-form button[type=submit]')
     assert '不得重复' in page.inner_text('#modal-error')
+    page.once('dialog', lambda dialog: dialog.accept())
     click('close-modal')
     edit(3)
     page.select_option('#f-timing', 'two')

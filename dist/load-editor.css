@@ -1,0 +1,128 @@
+/* Scroll only the fields. The live totals and actions stay in view. */
+#modal[open]:has(#load-form) {
+  display: flex;
+  flex-direction: column;
+  max-height: 94dvh;
+  overflow: hidden;
+}
+#modal:has(#load-form) .modal-head {
+  align-items: center;
+  padding-block: 13px;
+}
+#load-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#load-form .modal-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-block: 16px 22px;
+}
+#load-form .load-section + .load-section {
+  margin-top: 18px;
+  border-top: 1px solid #dbe6ed;
+  padding-top: 15px;
+}
+#load-form .load-section h3 {
+  margin: 0 0 10px;
+  color: #214c68;
+  font-size: 15px;
+  font-weight: 650;
+}
+#load-form .load-section .form-grid {
+  gap: 12px 16px;
+}
+#load-form .field {
+  min-width: 0;
+}
+#load-form .field label {
+  color: #425f73;
+  margin-bottom: 4px;
+}
+#load-form .field input,
+#load-form .field select {
+  height: 41px;
+  padding-block: 7px;
+}
+#load-form .field input[readonly] {
+  background: #eef4f7;
+  color: #466273;
+}
+#load-form .field .hint {
+  color: #587083;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+#load-form .load-preview {
+  flex: none;
+  max-height: 24dvh;
+  overflow: auto;
+  border-top: 1px solid #cce2e3;
+  background: #eaf7f4;
+}
+#load-form #method-preview {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  padding: 10px 22px;
+  border-radius: 0;
+}
+#load-form #load-warning {
+  margin: 0;
+  padding: 8px 22px;
+  color: #813e08;
+  background: #fff4de;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#load-form .modal-footer {
+  flex: none;
+  position: static;
+  padding-block: 10px;
+  align-items: center;
+}
+#load-form #modal-error {
+  max-height: 14dvh;
+  overflow: auto;
+}
+@media screen and (min-width: 820px) {
+  #load-form .load-section > .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #load-form .field:has(#f-name) {
+    grid-column: auto;
+  }
+}
+@media screen and (max-width: 639px) {
+  #modal[open]:has(#load-form) {
+    width: calc(100% - 16px);
+    max-width: none;
+    max-height: calc(100dvh - 16px);
+  }
+  #load-form .load-section > .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #load-form .modal-body,
+  #load-form .modal-footer,
+  #load-form #load-warning,
+  #load-form #method-preview {
+    padding-inline: 14px;
+  }
+  #load-form .modal-footer {
+    flex-wrap: wrap;
+  }
+  #load-form #modal-error {
+    flex-basis: 100%;
+  }
+}
+@media screen and (max-height: 480px) {
+  #modal:has(#load-form) .modal-head,
+  #load-form .modal-footer {
+    padding-block: 4px;
+  }
+  #load-form .load-preview {
+    max-height: 18dvh;
+  }
+}

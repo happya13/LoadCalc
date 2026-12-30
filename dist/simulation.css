@@ -31,6 +31,31 @@
 #sim-page .sim-note {
   overflow-wrap: anywhere;
 }
+.sim-basis,
+.sim-review {
+  background: #f3f8fc;
+  color: #365672;
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 5px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+#sim-page .sim-basis {
+  margin: 0 0 16px;
+}
+.sim-review,
+.sim-warning {
+  background: #fff4df;
+  color: #77420b;
+}
+.sim-load .sim-review,
+.sim-review .btn {
+  margin-top: 8px;
+}
+#sim-form p {
+  margin: 0;
+}
 #sim-page .notice,
 #sim-form p {
   line-height: 1.65;
@@ -242,6 +267,7 @@
 }
 #sim-form .modal-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 13px;
 }
 #sim-form .modal-error:empty {

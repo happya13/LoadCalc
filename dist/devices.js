@@ -13,12 +13,12 @@
       document.head.append(link);
     }
     const modules = async () => {
-      for (const path of def.scripts) await import(path);
+      for (const path of def.scripts) await import(path.startsWith('./') ? path : './' + path);
       return globalThis[def.entry];
     };
     const data = async () => {
       if (!def.data) return [];
-      const response = await fetch(def.data);
+      const response = await fetch(def.data, { signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error('Device data unavailable');
       const items = await response.json();
       if (!Array.isArray(items) || !items.length) throw new Error('Empty device data');
@@ -51,7 +51,7 @@
         throw new Error('Invalid device ID');
       entries.set(def.id, def);
     }
-    const nav = () => [...entries.values()].map((d) => [d.id, L(...d.title)]);
+    const nav = () => [...entries.values()].map((d) => [d.id, L(...d.title), d.shortTitle && L(...d.shortTitle)]);
     function page() {
       return `<div id="screening" class="stack"><section class="card empty" role="status">${L('Loading…', '正在加载…')}</section></div>`;
     }
@@ -66,8 +66,9 @@
           if (!Object.hasOwn(context.load, key)) throw new Error('Missing metric');
         const copy = structuredClone(context);
         await api.mount(el, { ...helpers, ...copy, items, state: states.get(id) });
-      } catch {
+      } catch (error) {
         resources.delete(id);
+        helpers.onError?.(id, error);
         if (el.isConnected)
           el.innerHTML = `<div class="notice" role="alert">
           ${L('Device data unavailable. Load calculations are still available.', '设备数据暂时无法加载，仍可继续负载计算。')}

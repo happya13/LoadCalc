@@ -2,6 +2,7 @@
 from playwright.sync_api import sync_playwright
 import json
 import os
+from workbench_actions import click_action
 
 URL = os.environ.get('LOADCALC_URL', 'http://127.0.0.1:4173/')
 
@@ -12,7 +13,7 @@ def open_app(page):
 
 
 def click(page, action):
-    page.locator(f'[data-action="{action}"]').first.click()
+    click_action(page, action)
 
 
 def view(page, name):
@@ -295,7 +296,7 @@ def check_large_backup(browser):
                     const loads = Array.from({ length: 60 }, (_, i) => ({ ...base.loads[2], id: 'p' + i, motorPoint }));
                     const file = LoadCalc.exportProject({ ...base, name: 'Pump bank', loads });
                     const { runP, runS, peakS } = LoadCalc.calculate(file.project);
-                    const fmt = value => value.toLocaleString('en-US', {maximumFractionDigits: 1});
+                    const fmt = value => value.toLocaleString('en-US', {maximumFractionDigits: 2});
                     return { json: JSON.stringify(file), metrics: [runP, runS, peakS].map(fmt) };
                 }""")
                 data = original["json"].encode()
@@ -367,6 +368,7 @@ def check(browser):
         defaults = first.evaluate("k => LoadCalc.equipmentDefaults[k]", kind)
         for key in ("pf", "efficiency"):
             assert float(first.input_value("#f-" + key)) == defaults[key]
+    first.once("dialog", lambda dialog: dialog.accept())
     click(first, "close-modal")
     click(first, "templates")
     first.click('[data-action=builtin-template][data-type=ups]')

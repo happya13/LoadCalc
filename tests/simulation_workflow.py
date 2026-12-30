@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+from workbench_actions import click_action
 
 from playwright.sync_api import sync_playwright
 
@@ -14,7 +15,7 @@ def check(page):
     page.goto(os.environ.get("LOADCALC_URL", "http://127.0.0.1:4173/"), wait_until="domcontentloaded")
 
     def click(action):
-        page.locator(f'[data-action="{action}"]').first.click()
+        click_action(page, action)
 
     def simulation():
         page.locator('[data-view="simulation"]').first.click()

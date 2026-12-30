@@ -17,6 +17,7 @@ globalThis.LoadCalcLibrary = function ({ L, esc, btn, fmt, getLang, historyLimit
     };
     function file(item) {
       const { id, history } = item;
+      const version = id + ':' + item.revision;
       const versions = history
         .map(
           (v) => `<div class="library-row">
@@ -30,9 +31,9 @@ globalThis.LoadCalcLibrary = function ({ L, esc, btn, fmt, getLang, historyLimit
           ${line(item)}
           <div class="actions">
             ${activeId === id ? `<span class="library-current">${L('Current', '当前项目')}</span>` : ''}
-            ${action(L('Open', '打开'), 'open-project', id, 'small primary')}
-            ${action(L('Download JSON', '下载 JSON'), 'download-project', id)}
-            ${id !== 'legacy' && activeId !== id ? action(L('Delete', '删除'), 'remove-project', id + ':' + item.revision) : ''}
+            ${action(L('Open', '打开'), 'open-project', version, 'small primary')}
+            ${action(L('Download JSON', '下载 JSON'), 'download-project', version)}
+            ${id !== 'legacy' && activeId !== id ? action(L('Delete', '删除'), 'remove-project', version) : ''}
           </div>
         </div>
         ${versions ? `<details><summary>${L('Previous versions', '历史版本')} · ${history.length}</summary>${versions}</details>` : ''}
@@ -88,16 +89,15 @@ globalThis.LoadCalcLibrary = function ({ L, esc, btn, fmt, getLang, historyLimit
             `保留最近 ${historyLimit} 个版本。清除浏览器数据前请导出 JSON。`,
           )}</p></div>
           <div class="actions">
-            ${btn(L('Save a copy', '另存为副本'), 'save-copy', 'save', 'primary')}
+            ${btn(L('Save a copy', '另存为副本'), 'save-copy', 'save')}
             ${btn(L('Import project', '导入项目'), 'import', 'folder')}
-            ${btn(L('New project', '新建项目'), 'new', 'plus')}
+            ${btn(L('New project', '新建项目'), 'new', 'plus', 'primary')}
           </div>
         </div>
         ${records.map(file).join('') || `<div class="empty">${L('No saved projects.', '暂无已保存项目')}</div>`}
       </section>
       ${draftRows ? `<section class="card"><div class="card-head"><h2>${L('Automatic drafts', '自动备份草稿')}</h2></div>${draftRows}</section>` : ''}
       ${damagedRows || templateRecovery ? `<section class="card"><div class="card-head"><h2>${L('Data recovery', '数据恢复')}</h2></div>${templateRecovery}${damagedRows}</section>` : ''}
-      <div class="actions"><button type="button" class="btn" data-view="project">${L('Return to current project', '返回当前项目')}</button></div>
     </div>`;
   }
   return { render };

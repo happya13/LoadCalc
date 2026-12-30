@@ -16,6 +16,13 @@ python tests/network_workflow.py
 python tests/electrical_workflow.py
 python tests/linked_schedule.py
 python tests/simulation_workflow.py
+python tests/workbench_workflow.py
+python tests/storage_workflow.py
+python tests/load_editor_workflow.py
+python tests/profile_review.py
+python tests/profiles_workflow.py
+python tests/methods_workflow.py
+python tests/editor_modules_workflow.py
 ```
 
 If you use a custom `PORT` for the server, set `LOADCALC_URL` to the matching URL in the test terminal, for example `http://127.0.0.1:4174/`. The workflows use isolated browser profiles.
@@ -30,6 +37,7 @@ Use the official repository's issue tracker, when available, for reproducible bu
 
 - Keep changes focused. Describe the user-visible effect, tests run and any saved-file compatibility change.
 - Edit the source directly in `dist/`. The engine validates project and template data, `network.js` manages nodes and modes, and `electrical.js` handles phase and starting calculations.
+- Start a customized distribution in `dist/config/`. See the [customization guide](docs/customization.md) and check a generated profile before adding a new switch or extension.
 - Include a test with expected kW, kvar, kVA and line currents for formula changes. For mode changes, verify that each mode keeps its own `steps` array after a v1 JSON round trip.
 - Check both languages, desktop and mobile layouts, and the printed report after interface changes.
 - Confirm that any new code, data or assets can be redistributed with the project. Record third-party sources and include any required notices. Keep `LICENSE` and `dist/LICENSE.txt` identical.

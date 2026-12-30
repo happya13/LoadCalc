@@ -7,8 +7,10 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.cjs",
+    "build:profile": "node scripts/build-profile.cjs",
+    "check:profile": "node scripts/build-profile.cjs --check",
     "check:ranges": "node scripts/check-project-ranges.cjs",
     "check:motor": "node scripts/check-motor.cjs && node scripts/check-motor-estimates.cjs && node scripts/check-motor-shaft.cjs && node scripts/check-motor-evidence.cjs && node scripts/check-motor-ranges.cjs && node scripts/check-representative-duty.cjs && node scripts/check-pump-head.cjs && node scripts/check-pump-flow.cjs",
-    "test": "node --test tests/engine.test.cjs tests/network.test.cjs tests/electrical.test.cjs tests/browser.test.cjs tests/project-files.test.cjs tests/modules.test.cjs tests/time-series.test.cjs tests/time-project.test.cjs tests/measurements.test.cjs tests/time-example.test.cjs tests/license.test.cjs"
+    "test": "node --test tests/engine.test.cjs tests/network.test.cjs tests/electrical.test.cjs tests/browser.test.cjs tests/project-files.test.cjs tests/modules.test.cjs tests/configuration.test.cjs tests/app-actions.test.cjs tests/engine-runtime.test.cjs tests/report-config.test.cjs tests/time-series.test.cjs tests/time-project.test.cjs tests/measurements.test.cjs tests/time-example.test.cjs tests/license.test.cjs"
   }
 }

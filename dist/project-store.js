@@ -100,8 +100,9 @@
         return false;
       }
     }
-    function select(id) {
+    function select(id, revision) {
       const record = get(id);
+      if (revision !== undefined && record?.revision !== revision) return null;
       check(record);
       return { ...record, selected: rememberActive(id) };
     }
@@ -111,6 +112,12 @@
       // A stale tab saves a separate copy. Never overwrite a newer revision.
       const fork = !!base && (!previous || previous.revision !== base.revision);
       const current = fork ? null : previous;
+      // A repeated save must not evict a distinct version. Check after the
+      // revision comparison so stale tabs still follow the normal fork path.
+      if (current && current.revision !== 'legacy' && JSON.stringify(current.project) === JSON.stringify(data)) {
+        const selected = selectAfterSave() && rememberActive(current.id);
+        return { schema: 1, ...current, fork, selected };
+      }
       const id = current?.id ?? uid();
       if (!current) check(id !== 'legacy' && storage.getItem(fileKey(id)) === null);
       const ancestor = current ?? (base?.project ? base : null);
@@ -189,7 +196,7 @@
       });
       return copies;
     }
-    function list() {
+    function list({ includeTemplates = true } = {}) {
       const records = [],
         drafts = [],
         damaged = [],
@@ -226,7 +233,7 @@
         }
       }
       const newest = (a, b) => b.time - a.time;
-      const raw = read('templates');
+      const raw = includeTemplates ? read('templates') : null;
       return {
         records: records.sort(newest),
         drafts: drafts.sort(newest),
@@ -236,7 +243,7 @@
       };
     }
     function recover(name) {
-      check(list().damaged.includes(name));
+      check(list({ includeTemplates: false }).damaged.includes(name));
       return storage.getItem(name);
     }
     // Export from the latest storage snapshot without advancing the editor's

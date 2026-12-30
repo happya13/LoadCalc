@@ -1,6 +1,6 @@
 # Security and data recovery
 
-LoadCalc is a local browser application. The included Node server listens on loopback. For a shared deployment, use a dedicated HTTPS origin. Other scripts served from the same origin can access the same browser storage. The default stylesheet requests Google Fonts. The offline setup in the README explains how to disable these requests.
+LoadCalc is a local browser application. The included Node server listens on loopback. For a shared deployment, use a dedicated HTTPS origin. Other scripts served from the same origin can access the same browser storage. The default styles use locally available fonts.
 
 ## Reporting a security issue
 
